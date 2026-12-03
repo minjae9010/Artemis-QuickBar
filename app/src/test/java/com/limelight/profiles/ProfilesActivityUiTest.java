@@ -21,10 +21,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.util.UUID;
 
@@ -59,7 +61,8 @@ public class ProfilesActivityUiTest {
         assertNotNull(fab);
         fab.performClick();
 
-        Intent next = Shadows.shadowOf(activity).getNextStartedActivity();
+        ShadowActivity shadowActivity = Shadow.extract(activity);
+        Intent next = shadowActivity.getNextStartedActivity();
         assertNotNull("FAB should launch EditProfileActivity", next);
         assertEquals("com.limelight.EditProfileActivity", next.getComponent().getClassName());
     }
@@ -111,7 +114,8 @@ public class ProfilesActivityUiTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
 
         // Process queued UI tasks
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        ShadowLooper mainLooper = Shadow.extract(Looper.getMainLooper());
+        mainLooper.idle();
 
         // Adapter should now have zero items and empty state should be visible
         assertEquals(0, rv.getAdapter().getItemCount());
