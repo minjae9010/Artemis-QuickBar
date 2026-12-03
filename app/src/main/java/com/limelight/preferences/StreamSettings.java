@@ -15,6 +15,7 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Vibrator;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
@@ -28,10 +29,6 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
 
-import com.bytehamster.lib.preferencesearch.SearchConfiguration;
-import com.bytehamster.lib.preferencesearch.SearchPreferenceResult;
-import com.bytehamster.lib.preferencesearch.SearchPreference;
-import com.bytehamster.lib.preferencesearch.SearchPreferenceResultListener;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -71,7 +68,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Map;
 
-public class StreamSettings extends AppCompatActivity implements SearchPreferenceResultListener {
+public class StreamSettings extends AppCompatActivity {
     private PreferenceConfiguration previousPrefs;
     private int previousDisplayPixelCount;
 
@@ -81,35 +78,39 @@ public class StreamSettings extends AppCompatActivity implements SearchPreferenc
     static DisplayCutout displayCutoutP;
 
     void reloadSettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
-            previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
-        }
-        prefsFragment = new SettingsFragment(PreferenceConfiguration.readPreferences(
-                this,
-                PreferenceManager.getDefaultSharedPreferences(this)
-        ));
+        updateDisplayPixelCount();
+        String currentCategory = prefsFragment == null ? null : prefsFragment.getCurrentCategory();
+        prefsFragment = new SettingsFragment();
+        prefsFragment.setInitialCategory(currentCategory);
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.stream_settings, prefsFragment
         ).commitAllowingStateLoss();
     }
 
-    @Override
-    public void onSearchResultClicked(SearchPreferenceResult result) {
-        result.closeSearchPage(this);
-        result.highlight(prefsFragment);
+    private void updateDisplayPixelCount() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
+            previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
+        }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-//        setTheme(R.style.AppTheme);
+        UiHelper.setLocale(this);
         super.onCreate(savedInstanceState);
 
         previousPrefs = PreferenceConfiguration.readPreferences(this);
 
-        UiHelper.setLocale(this);
-
         setContentView(R.layout.activity_stream_settings);
+        prefsFragment = (SettingsFragment) getSupportFragmentManager().findFragmentById(R.id.stream_settings);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (prefsFragment == null || !prefsFragment.navigateUp()) {
+                    finishSettings();
+                }
+            }
+        });
 
         UiHelper.notifyNewRootView(this);
     }
@@ -129,7 +130,11 @@ public class StreamSettings extends AppCompatActivity implements SearchPreferenc
             }
         }
 
-        reloadSettings();
+        if (prefsFragment == null || Build.VERSION.SDK_INT == Build.VERSION_CODES.P) {
+            reloadSettings();
+        } else {
+            updateDisplayPixelCount();
+        }
     }
 
     @Override
@@ -150,37 +155,54 @@ public class StreamSettings extends AppCompatActivity implements SearchPreferenc
         }
     }
 
-    @Override
-    // NOTE: This will NOT be called on Android 13+ with android:enableOnBackInvokedCallback="true"
-    public void onBackPressed() {
+    private void finishSettings() {
         finish();
 
-        // Language changes are handled via configuration changes in Android 13+,
-        // so manual activity relaunching is no longer required.
         PreferenceConfiguration newPrefs = PreferenceConfiguration.readPreferences(this);
         if (!newPrefs.language.equals(previousPrefs.language)) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                // Restart the PC view to apply UI changes
-                Intent intent = new Intent(this, PcView.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent, null);
-            } else {
-                if (newPrefs.language == PreferenceConfiguration.DEFAULT_LANGUAGE) {
-                    Toast.makeText(this, "Language has been reset to default, please restart the app!", Toast.LENGTH_LONG).show();
-                    System.exit(0);
-                }
-            }
+            // The in-app choice uses shared preferences on every Android version.
+            Intent intent = new Intent(this, PcView.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent, null);
         }
     }
 
     public static class SettingsFragment extends PreferenceFragmentCompat {
+        private static final String CATEGORY_STATE_KEY = "settings_current_category";
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
         private PreferenceConfiguration prevPrefConfig;
+        private SettingsNavigation navigation;
 
-        public SettingsFragment(PreferenceConfiguration prefCfg) {
-            prevPrefConfig = prefCfg;
+        public void setInitialCategory(String category) {
+            if (category != null) {
+                Bundle args = new Bundle();
+                args.putString(CATEGORY_STATE_KEY, category);
+                setArguments(args);
+            }
+        }
+
+        public String getCurrentCategory() {
+            return navigation == null ? null : navigation.currentCategory();
+        }
+
+        public boolean navigateUp() {
+            return navigation != null && navigation.navigateUp();
+        }
+
+        @Override
+        public void onSaveInstanceState(@NonNull Bundle outState) {
+            super.onSaveInstanceState(outState);
+            outState.putString(CATEGORY_STATE_KEY, getCurrentCategory());
+        }
+
+        @Override
+        public void onDestroyView() {
+            if (navigation != null) {
+                navigation.dismissSearch();
+            }
+            super.onDestroyView();
         }
 
         protected SharedPreferences getPrefs() {
@@ -340,14 +362,11 @@ public class StreamSettings extends AppCompatActivity implements SearchPreferenc
         }
 
         @Override
-        public void onCreatePreferences(Bundle bundle, String s) {
+        public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+            prevPrefConfig = PreferenceConfiguration.readPreferences(requireContext(), getPrefs());
             initializePreferences();
-
-            SearchPreference searchPreference = findPreference("searchPreference");
-            assert searchPreference != null;
-            SearchConfiguration config = searchPreference.getSearchConfiguration();
-            config.setActivity((AppCompatActivity) requireActivity());
-            config.index(R.xml.preferences);
+            Bundle state = savedInstanceState == null ? getArguments() : savedInstanceState;
+            navigation = new SettingsNavigation(this, state == null ? null : state.getString(CATEGORY_STATE_KEY));
         }
 
         public void initializePreferences() {
@@ -695,7 +714,7 @@ public class StreamSettings extends AppCompatActivity implements SearchPreferenc
                     CheckBoxPreference hdrPref = (CheckBoxPreference) category.findPreference("checkbox_enable_hdr");
                     hdrPref.setEnabled(false);
                     hdrPref.setChecked(false);
-                    hdrPref.setSummary("Update the firmware on your NVIDIA SHIELD Android TV to enable HDR");
+                hdrPref.setSummary(R.string.settings_shield_hdr_firmware);
                 }
             }
 

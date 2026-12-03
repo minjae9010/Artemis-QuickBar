@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.LocaleList;
@@ -81,26 +82,23 @@ public class UiHelper {
         Configuration config = new Configuration(activity.getResources().getConfiguration());
         if (locale.equals(PreferenceConfiguration.DEFAULT_LANGUAGE)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                // On Android 13, migrate this non-default language setting into the OS native API
                 LocaleManager localeManager = activity.getSystemService(LocaleManager.class);
-                LocaleList systemLocales = localeManager.getSystemLocales();
-                if (!systemLocales.isEmpty()) {
-                    config.locale = systemLocales.get(0);
+                if (localeManager != null) {
+                    LocaleList locales = localeManager.getApplicationLocales();
+                    if (locales.isEmpty()) {
+                        locales = localeManager.getSystemLocales();
+                    }
+                    if (!locales.isEmpty()) {
+                        config.setLocales(locales);
+                    }
                 }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                config.setLocales(Resources.getSystem().getConfiguration().getLocales());
+            } else {
+                config.setLocale(Resources.getSystem().getConfiguration().locale);
             }
         } else {
-            // We're handling some nasty non-standard devices which cannot set locale using system config correctly
-            // Some locales include both language and country which must be separated
-            // before calling the Locale constructor.
-            if (locale.contains("-"))
-            {
-                config.locale = new Locale(locale.substring(0, locale.indexOf('-')),
-                        locale.substring(locale.indexOf('-') + 1));
-            }
-            else
-            {
-                config.locale = new Locale(locale);
-            }
+            config.setLocale(Locale.forLanguageTag(locale));
         }
 
         activity.getResources().updateConfiguration(config, activity.getResources().getDisplayMetrics());

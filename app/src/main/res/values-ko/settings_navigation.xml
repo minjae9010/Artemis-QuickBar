@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_screen_title">스트리밍 설정</string>
+    <string name="category_quickbar_settings">퀵바 및 확대/이동</string>
+    <string name="settings_shield_hdr_firmware">HDR을 사용하려면 NVIDIA SHIELD Android TV의 펌웨어를 업데이트하세요</string>
+    <string name="settings_search_title">설정 검색</string>
+    <string name="settings_search_hint">설정 이름 입력</string>
+    <string name="settings_search_no_results">일치하는 설정이 없습니다</string>
+    <string name="settings_back_to_categories">설정 카테고리로 돌아가기</string>
+    <string name="settings_language_system_default">시스템 기본값</string>
+</resources>

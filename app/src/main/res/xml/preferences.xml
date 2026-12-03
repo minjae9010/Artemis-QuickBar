@@ -3,8 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:seekbar="http://schemas.moonlight-stream.com/apk/res/seekbar"
     app:iconSpaceReserved="false">
-    <com.bytehamster.lib.preferencesearch.SearchPreference android:key="searchPreference" />
-
     <PreferenceCategory
         android:key="category_video_settings"
         android:title="@string/category_video_settings"
@@ -170,6 +168,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_audio_settings"
         android:title="@string/category_audio_settings"
         app:iconSpaceReserved="false">
         <ListPreference
@@ -186,6 +185,49 @@
             android:summary="@string/summary_checkbox_enable_audiofx"
             android:title="@string/title_checkbox_enable_audiofx"
             app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_quickbar_settings"
+        android:title="@string/category_quickbar_settings"
+        app:iconSpaceReserved="false">
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_pinch_to_zoom"
+            android:summary="@string/summary_pinch_to_zoom"
+            android:title="@string/title_pinch_to_zoom"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_show_quick_bar"
+            android:summary="@string/summary_show_quick_bar"
+            android:title="@string/title_show_quick_bar"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_show_overlay_zoom_toggle_button"
+            android:summary="@string/summary_show_overlay_zoom_toggle_button"
+            android:title="@string/title_show_overlay_zoom_toggle_button"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_remember_zoom_pan"
+            android:summary="@string/summary_checkbox_remember_zoom_pan"
+            android:title="@string/title_checkbox_remember_zoom_pan"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="2"
+            android:dialogMessage="@string/summary_seekbar_host_monitor_count"
+            android:key="seekbar_host_monitor_count"
+            android:max="12"
+            android:summary="@string/summary_seekbar_host_monitor_count"
+            android:text=""
+            android:title="@string/title_seekbar_host_monitor_count"
+            app:iconSpaceReserved="false"
+            seekbar:divisor="1"
+            seekbar:keyStep="1"
+            seekbar:min="1"
+            seekbar:step="1" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -415,6 +457,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_host_settings"
         android:title="@string/category_host_settings"
         app:iconSpaceReserved="false">
         <CheckBoxPreference
@@ -432,6 +475,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_general_settings"
         android:title="@string/category_general_settings"
         app:iconSpaceReserved="false">
 
@@ -566,44 +610,6 @@
             android:summary="@string/summary_checkbox_enable_perf_overlay_bottom"
             android:title="@string/title_checkbox_enable_perf_overlay_bottom"
             app:iconSpaceReserved="false" />
-
-        <CheckBoxPreference
-            android:defaultValue="true"
-            android:key="checkbox_pinch_to_zoom"
-            android:summary="@string/summary_pinch_to_zoom"
-            android:title="@string/title_pinch_to_zoom"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="true"
-            android:key="checkbox_show_quick_bar"
-            android:summary="@string/summary_show_quick_bar"
-            android:title="@string/title_show_quick_bar"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_show_overlay_zoom_toggle_button"
-            android:summary="@string/summary_show_overlay_zoom_toggle_button"
-            android:title="@string/title_show_overlay_zoom_toggle_button"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_remember_zoom_pan"
-            android:summary="@string/summary_checkbox_remember_zoom_pan"
-            android:title="@string/title_checkbox_remember_zoom_pan"
-            app:iconSpaceReserved="false" />
-        <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="2"
-            android:dialogMessage="@string/summary_seekbar_host_monitor_count"
-            android:key="seekbar_host_monitor_count"
-            android:max="12"
-            android:summary="@string/summary_seekbar_host_monitor_count"
-            android:text=""
-            android:title="@string/title_seekbar_host_monitor_count"
-            app:iconSpaceReserved="false"
-            seekbar:divisor="1"
-            seekbar:keyStep="1"
-            seekbar:min="1"
-            seekbar:step="1" />
 
         <CheckBoxPreference
             android:defaultValue="false"

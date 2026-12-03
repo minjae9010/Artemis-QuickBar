@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,9 +22,6 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceManager;
 
-import com.bytehamster.lib.preferencesearch.SearchPreferenceResult;
-import com.bytehamster.lib.preferencesearch.SearchPreferenceResultListener;
-import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.SettingsProfile;
@@ -36,7 +34,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public class EditProfileActivity extends AppCompatActivity implements SearchPreferenceResultListener {
+public class EditProfileActivity extends AppCompatActivity {
+    private static final String PROFILE_OPTIONS_STATE = "profile_options";
+    private static final String PROFILE_NAME_STATE = "pending_profile_name";
     private String profileUuid;
     private SettingsProfile currentProfile;
     private InMemorySharedPreferences inMemoryPrefs;
@@ -44,22 +44,11 @@ public class EditProfileActivity extends AppCompatActivity implements SearchPref
     private String pendingProfileName; // Holds new name for unsaved profiles
 
     @Override
+    @SuppressWarnings("unchecked")
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_edit_profile);
-
-        UiHelper.setLocale(this);
-
-        // Setup toolbar
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-
-        // Get profile UUID from intent
+        // Restored preference fragments are created inside super.onCreate().
         profileUuid = getIntent().getStringExtra("profileUuid");
-
         if (profileUuid != null) {
-            // Editing existing profile
             List<SettingsProfile> profiles = ProfilesManager.getInstance().getProfiles();
             for (SettingsProfile profile : profiles) {
                 if (profile.getUuid().toString().equals(profileUuid)) {
@@ -67,30 +56,60 @@ public class EditProfileActivity extends AppCompatActivity implements SearchPref
                     break;
                 }
             }
+        }
+        Map<String, ?> restored = savedInstanceState == null ? null
+                : (Map<String, ?>) savedInstanceState.getSerializable(PROFILE_OPTIONS_STATE);
+        pendingProfileName = savedInstanceState == null ? null : savedInstanceState.getString(PROFILE_NAME_STATE);
+        Map<String, ?> original = currentProfile != null ? currentProfile.getOptions()
+                : PreferenceManager.getDefaultSharedPreferences(this).getAll();
+        inMemoryPrefs = new InMemorySharedPreferences(restored != null ? restored : original);
 
-            if (currentProfile != null) {
-                setTitle(getString(R.string.profile_manager_edit_profile) + currentProfile.getName());
-                inMemoryPrefs = new InMemorySharedPreferences(currentProfile.getOptions());
-            } else {
-                Toast.makeText(this, R.string.profile_manager_profile_not_found, Toast.LENGTH_SHORT).show();
-                finish();
-                return;
-            }
+        UiHelper.setLocale(this);
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_edit_profile);
+
+        Toolbar toolbar = findViewById(R.id.toolbar);
+        setSupportActionBar(toolbar);
+        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+
+        if (profileUuid != null && currentProfile == null) {
+            Toast.makeText(this, R.string.profile_manager_profile_not_found, Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        if (currentProfile != null) {
+            setTitle(getString(R.string.profile_manager_edit_profile_with, currentProfile.getName()));
+        } else if (pendingProfileName != null) {
+            setTitle(getString(R.string.profile_manager_new_profile_with, pendingProfileName));
         } else {
-            // Creating new profile
-            setTitle(getString(R.string.profile_manager_new_profile));
-            inMemoryPrefs = new InMemorySharedPreferences(PreferenceManager.getDefaultSharedPreferences(this).getAll());
+            setTitle(R.string.profile_manager_new_profile);
         }
 
-        prefsFragment = new ProfilePreferenceFragment(this, inMemoryPrefs);
-
-        // Load preference fragment
-        getSupportFragmentManager()
-            .beginTransaction()
-            .replace(R.id.preferences_container, prefsFragment)
-            .commit();
+        prefsFragment = (ProfilePreferenceFragment) getSupportFragmentManager().findFragmentById(R.id.preferences_container);
+        if (prefsFragment == null) {
+            reloadSettings();
+        }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                navigateUpOrFinish();
+            }
+        });
 
         UiHelper.notifyNewRootView(this);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putSerializable(PROFILE_OPTIONS_STATE, new HashMap<>(inMemoryPrefs.getAll()));
+        outState.putString(PROFILE_NAME_STATE, pendingProfileName);
+    }
+
+    private void navigateUpOrFinish() {
+        if (prefsFragment == null || !prefsFragment.navigateUp()) {
+            finish();
+        }
     }
 
     @Override
@@ -104,7 +123,7 @@ public class EditProfileActivity extends AppCompatActivity implements SearchPref
         int id = item.getItemId();
 
         if (id == android.R.id.home) {
-            finish();
+            navigateUpOrFinish();
             return true;
         } else if (id == R.id.action_save) {
             saveProfile();
@@ -117,14 +136,10 @@ public class EditProfileActivity extends AppCompatActivity implements SearchPref
         return super.onOptionsItemSelected(item);
     }
 
-    @Override
-    public void onSearchResultClicked(SearchPreferenceResult result) {
-        result.closeSearchPage(this);
-        result.highlight(prefsFragment);
-    }
-
     void reloadSettings() {
-        prefsFragment = new ProfilePreferenceFragment(this, prefsFragment.getPrefs());
+        String currentCategory = prefsFragment == null ? null : prefsFragment.getCurrentCategory();
+        prefsFragment = new ProfilePreferenceFragment();
+        prefsFragment.setInitialCategory(currentCategory);
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.preferences_container, prefsFragment
         ).commitAllowingStateLoss();
@@ -181,7 +196,7 @@ public class EditProfileActivity extends AppCompatActivity implements SearchPref
         new AlertDialog.Builder(this)
                 .setTitle(R.string.profile_manager_edit_profile_name)
                 .setView(input)
-                .setPositiveButton("OK", (dialog, which) -> {
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     String newName = input.getText().toString().trim();
                     if (newName.isEmpty()) {
                         Toast.makeText(this, R.string.profile_manager_name_cannot_be_blank, Toast.LENGTH_SHORT).show();
@@ -264,10 +279,6 @@ public class EditProfileActivity extends AppCompatActivity implements SearchPref
         @Override
         protected SharedPreferences getPrefs() {
             return ((InMemoryPreferenceDataStore)getPreferenceManager().getPreferenceDataStore()).getPrefs();
-        }
-
-        public ProfilePreferenceFragment(EditProfileActivity context, SharedPreferences prefs) {
-            super(PreferenceConfiguration.readPreferences(context, prefs));
         }
 
         @NonNull

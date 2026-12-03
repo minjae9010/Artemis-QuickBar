@@ -164,7 +164,6 @@ dependencies {
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'com.google.android.material:material:1.12.0'
-    implementation 'com.github.ByteHamster:SearchPreference:v2.5.1'
 
     // Unit test dependencies
     testImplementation 'junit:junit:4.13.2'

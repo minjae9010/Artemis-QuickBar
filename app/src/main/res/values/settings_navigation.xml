@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_screen_title">Streaming settings</string>
+    <string name="settings_search_title">Search settings</string>
+    <string name="settings_search_hint">Enter a setting name</string>
+    <string name="settings_search_no_results">No matching settings</string>
+    <string name="settings_back_to_categories">Back to settings categories</string>
+    <string name="settings_language_system_default">System default</string>
+    <string name="category_quickbar_settings">QuickBar and zoom</string>
+    <string name="settings_shield_hdr_firmware">Update the firmware on your NVIDIA SHIELD Android TV to enable HDR</string>
+</resources>
