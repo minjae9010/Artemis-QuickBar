@@ -29,6 +29,7 @@ import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
+import com.limelight.updates.AppUpdates;
 
 import android.app.ActivityManager;
 import android.app.AlertDialog;
@@ -378,6 +379,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         inForeground = true;
         startComputerUpdates();
+        AppUpdates.check(this, false);
     }
 
     @Override

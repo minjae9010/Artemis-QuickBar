@@ -949,6 +949,18 @@
             android:title="@string/title_debug_info"
             app:iconSpaceReserved="false" />
 
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="quickbar_automatic_update_checks"
+            android:summary="@string/quickbar_update_automatic_summary"
+            android:title="@string/quickbar_update_automatic"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="quickbar_check_for_update"
+            android:title="@string/quickbar_update_manual"
+            app:iconSpaceReserved="false" />
+
         <com.limelight.preferences.WebLauncherPreference
             url="https://github.com/ClassicOldSong/moonlight-android/releases"
             android:key="option_software_release"

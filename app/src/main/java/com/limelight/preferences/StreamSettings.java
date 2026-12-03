@@ -61,6 +61,7 @@ import com.limelight.utils.Dialog;
 import com.limelight.utils.FileUriUtils;
 import com.limelight.utils.PerformanceDataTracker;
 import com.limelight.utils.UiHelper;
+import com.limelight.updates.AppUpdates;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -355,6 +356,19 @@ public class StreamSettings extends AppCompatActivity implements SearchPreferenc
 
             AppCompatActivity activity = (AppCompatActivity) requireActivity();
             PackageManager pm = activity.getPackageManager();
+
+            Preference automaticUpdate = findPreference(AppUpdates.AUTO_CHECK_PREF);
+            Preference manualUpdate = findPreference(AppUpdates.MANUAL_CHECK_PREF);
+            if (automaticUpdate != null) {
+                automaticUpdate.setVisible(AppUpdates.isSupported());
+            }
+            if (manualUpdate != null) {
+                manualUpdate.setVisible(AppUpdates.isSupported());
+                manualUpdate.setOnPreferenceClickListener(preference -> {
+                    AppUpdates.check(activity, true);
+                    return true;
+                });
+            }
 
             // hide on-screen controls category on non touch screen devices
             if (!pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
