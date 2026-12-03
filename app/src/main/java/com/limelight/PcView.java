@@ -4,6 +4,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
@@ -20,6 +21,7 @@ import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
+import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.Dialog;
@@ -28,18 +30,22 @@ import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
 
-import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.app.Service;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.preference.PreferenceManager;
+import android.provider.Settings;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.ContextMenu;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -49,22 +55,29 @@ import android.view.View.OnClickListener;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.AdapterView.OnItemClickListener;
+import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.preference.PreferenceManager;
 
 import org.xmlpull.v1.XmlPullParserException;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-public class PcView extends Activity implements AdapterFragmentCallbacks {
+public class PcView extends AppCompatActivity implements AdapterFragmentCallbacks {
     private RelativeLayout noPcFoundLayout;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
+    private ComputerDetails.AddressTuple pendingPairingAddress;
+    private String pendingPairingPin, pendingPairingPassphrase;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, IBinder binder) {
             final ComputerManagerService.ComputerManagerBinder localBinder =
@@ -107,6 +120,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             // Reinitialize views just in case orientation changed
             initializeViews();
         }
+
+        refreshProfileButton();
     }
 
     private final static int PAIR_ID = 2;
@@ -119,6 +134,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final static int FULL_APP_LIST_ID = 9;
     private final static int TEST_NETWORK_ID = 10;
     private final static int GAMESTREAM_EOL_ID = 11;
+    private final static int OPEN_MANAGEMENT_PAGE_ID = 20;
+    private final static int PAIR_ID_OTP = 21;
 
     private void initializeViews() {
         setContentView(R.layout.activity_pc_view);
@@ -140,6 +157,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         ImageButton settingsButton = findViewById(R.id.settingsButton);
         ImageButton addComputerButton = findViewById(R.id.manuallyAddPc);
         ImageButton helpButton = findViewById(R.id.helpButton);
+        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
 
         settingsButton.setOnClickListener(new OnClickListener() {
             @Override
@@ -158,6 +176,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             @Override
             public void onClick(View v) {
                 HelpLauncher.launchSetupGuide(PcView.this);
+            }
+        });
+        profilesButton.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(PcView.this, ProfilesActivity.class));
             }
         });
 
@@ -227,6 +251,20 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             LimeLog.info("Cached GL Renderer: " + glPrefs.glRenderer);
             completeOnCreate();
         }
+
+        Intent intent = getIntent();
+
+        String hostname = intent.getStringExtra("hostname");
+        int port = intent.getIntExtra("port", NvHTTP.DEFAULT_HTTP_PORT);
+        pendingPairingPin = intent.getStringExtra("pin");
+        pendingPairingPassphrase = intent.getStringExtra("passphrase");
+
+        if (hostname != null && pendingPairingPin != null && pendingPairingPassphrase != null) {
+            pendingPairingAddress = new ComputerDetails.AddressTuple(hostname, port);
+        } else {
+            pendingPairingPin = null;
+            pendingPairingPassphrase = null;
+        }
     }
 
     private void completeOnCreate() {
@@ -264,6 +302,20 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                         // Add a launcher shortcut for this PC (off the main thread to prevent ANRs)
                         if (details.pairState == PairState.PAIRED) {
                             shortcutHelper.createAppViewShortcutForOnlineHost(details);
+//                        } else
+                        }
+                            if (pendingPairingAddress != null) {
+                            if (
+                                details.state == ComputerDetails.State.ONLINE &&
+                                details.activeAddress.equals(pendingPairingAddress)
+                            ) {
+                                PcView.this.runOnUiThread(() -> {
+                                    doPair(details, pendingPairingPin, pendingPairingPassphrase);
+                                    pendingPairingAddress = null;
+                                    pendingPairingPin = null;
+                                    pendingPairingPassphrase = null;
+                                });
+                            }
                         }
                     }
                 }
@@ -290,6 +342,22 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    private void refreshProfileButton() {
+        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
+        // User report Samsung and Xiaomi devices have this problem
+        // Why just these two brands have the most problems?
+        if (profilesButton == null) {
+            return;
+        }
+        String activeProfileName = ProfilesManager.getInstance().getActiveName();
+        if (activeProfileName.isEmpty()) {
+            profilesButton.shrink();
+        } else {
+            profilesButton.setText(activeProfileName);
+            profilesButton.extend();
+        }
+    }
+
     @Override
     public void onDestroy() {
         super.onDestroy();
@@ -305,6 +373,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
+
+        refreshProfileButton();
 
         inForeground = true;
         startComputerUpdates();
@@ -331,7 +401,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         // Call superclass
         super.onCreateContextMenu(menu, v, menuInfo);
-                
+
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) menuInfo;
         ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(info.position);
 
@@ -361,9 +431,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 2, getResources().getString(R.string.pcview_menu_eol));
         }
         else if (computer.details.pairState != PairState.PAIRED) {
-            menu.add(Menu.NONE, PAIR_ID, 1, getResources().getString(R.string.pcview_menu_pair_pc));
+            menu.add(Menu.NONE, PAIR_ID_OTP, 1, getResources().getString(R.string.pcview_menu_pair_pc_otp));
+            menu.add(Menu.NONE, PAIR_ID, 2, getResources().getString(R.string.pcview_menu_pair_pc));
             if (computer.details.nvidiaServer) {
-                menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 2, getResources().getString(R.string.pcview_menu_eol));
+                menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 3, getResources().getString(R.string.pcview_menu_eol));
+            } else {
+                menu.add(Menu.NONE, OPEN_MANAGEMENT_PAGE_ID, 3, getResources().getString(R.string.pcview_menu_open_management_page));
             }
         }
         else {
@@ -374,6 +447,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
             if (computer.details.nvidiaServer) {
                 menu.add(Menu.NONE, GAMESTREAM_EOL_ID, 3, getResources().getString(R.string.pcview_menu_eol));
+            } else {
+                menu.add(Menu.NONE, OPEN_MANAGEMENT_PAGE_ID, 3, getResources().getString(R.string.pcview_menu_open_management_page));
             }
 
             menu.add(Menu.NONE, FULL_APP_LIST_ID, 4, getResources().getString(R.string.pcview_menu_app_list));
@@ -392,7 +467,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         startComputerUpdates();
     }
 
-    private void doPair(final ComputerDetails computer) {
+    private void doPair(final ComputerDetails computer, String otp, String passphrase) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             Toast.makeText(PcView.this, getResources().getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
             return;
@@ -422,16 +497,25 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                         success = true;
                     }
                     else {
-                        final String pinStr = PairingManager.generatePinString();
+                        String pinStr = otp;
+                        if (pinStr == null) {
+                            pinStr = PairingManager.generatePinString();
+                        }
 
                         // Spin the dialog off in a thread because it blocks
-                        Dialog.displayDialog(PcView.this, getResources().getString(R.string.pair_pairing_title),
-                                getResources().getString(R.string.pair_pairing_msg)+" "+pinStr+"\n\n"+
-                                getResources().getString(R.string.pair_pairing_help), false);
+                        if (passphrase == null) {
+                            Dialog.displayDialog(PcView.this, getResources().getString(R.string.pair_pairing_title),
+                                    getResources().getString(R.string.pair_pairing_msg)+" "+pinStr+"\n\n"+
+                                            getResources().getString(R.string.pair_pairing_help), false);
+                        } else {
+                            Dialog.displayDialog(PcView.this, getResources().getString(R.string.pair_pairing_title),
+                                    getResources().getString(R.string.pair_otp_pairing_msg)+"\n\n"+
+                                            getResources().getString(R.string.pair_otp_pairing_help), false);
+                        }
 
                         PairingManager pm = httpConn.getPairingManager();
 
-                        PairState pairState = pm.pair(httpConn.getServerInfo(true), pinStr);
+                        PairState pairState = pm.pair(httpConn.getServerInfo(true), pinStr, passphrase);
                         if (pairState == PairState.PIN_WRONG) {
                             message = getResources().getString(R.string.pair_incorrect_pin);
                         }
@@ -497,6 +581,51 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }).start();
     }
 
+    private void doOTPPair(final ComputerDetails computer) {
+        Context context = PcView.this;
+
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(50, 40, 50, 40);
+
+        final EditText otpInput = new EditText(context);
+        otpInput.setHint("PIN");
+        otpInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        otpInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4) });
+
+        final EditText passphraseInput = new EditText(context);
+        passphraseInput.setHint(getString(R.string.pair_passphrase_hint));
+        passphraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+
+        layout.addView(otpInput);
+        layout.addView(passphraseInput);
+
+        AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(context);
+        dialogBuilder.setTitle(R.string.pcview_menu_pair_pc_otp);
+        dialogBuilder.setView(layout);
+
+        dialogBuilder.setPositiveButton(getString(R.string.proceed), null);
+
+        dialogBuilder.setNegativeButton(getString(R.string.cancel), (dialog, which) -> dialog.dismiss());
+        AlertDialog dialog = dialogBuilder.create();
+        dialog.show();
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String pin = otpInput.getText().toString();
+            String passphrase = passphraseInput.getText().toString();
+            if (pin.length() != 4) {
+                Toast.makeText(context, getString(R.string.pair_pin_length_msg), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (passphrase.length() < 4 ) {
+                Toast.makeText(context, getString(R.string.pair_passphrase_length_msg), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            doPair(computer, pin, passphrase);
+            dialog.dismiss(); // Manually dismiss the dialog if the input is valid
+        });
+    }
+
     private void doWakeOnLan(final ComputerDetails computer) {
         if (computer.state == ComputerDetails.State.ONLINE) {
             Toast.makeText(PcView.this, getResources().getString(R.string.wol_pc_online), Toast.LENGTH_SHORT).show();
@@ -550,9 +679,9 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     httpConn = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(computer),
                             computer.httpsPort, managerBinder.getUniqueId(), computer.serverCert,
                             PlatformBinding.getCryptoProvider(PcView.this));
-                    if (httpConn.getPairState() == PairingManager.PairState.PAIRED) {
+                    if (httpConn.getPairState() == PairState.PAIRED) {
                         httpConn.unpair();
-                        if (httpConn.getPairState() == PairingManager.PairState.NOT_PAIRED) {
+                        if (httpConn.getPairState() == PairState.NOT_PAIRED) {
                             message = getResources().getString(R.string.unpair_success);
                         }
                         else {
@@ -606,7 +735,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         final ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(info.position);
         switch (item.getItemId()) {
             case PAIR_ID:
-                doPair(computer.details);
+                doPair(computer.details, null, null);
+                return true;
+
+            case PAIR_ID_OTP:
+                doOTPPair(computer.details);
                 return true;
 
             case UNPAIR_ID:
@@ -644,7 +777,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     return true;
                 }
 
-                ServerHelper.doStart(this, new NvApp("app", computer.details.runningGameId, false), computer.details, managerBinder);
+                ServerHelper.doStart(this, new NvApp("app", null, computer.details.runningGameId, false), computer.details, managerBinder, false);
                 return true;
 
             case QUIT_ID:
@@ -658,7 +791,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     @Override
                     public void run() {
                         ServerHelper.doQuit(PcView.this, computer.details,
-                                new NvApp("app", 0, false), managerBinder, null);
+                                new NvApp("app", null, 0, false), managerBinder, null);
                     }
                 }, null);
                 return true;
@@ -675,11 +808,19 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 HelpLauncher.launchGameStreamEolFaq(PcView.this);
                 return true;
 
+            case OPEN_MANAGEMENT_PAGE_ID:
+                String managementUrl = computer.guessManagementUrl();
+                if (managementUrl == null) {
+                    Toast.makeText(PcView.this, getResources().getString(R.string.pcview_error_no_management_url), Toast.LENGTH_LONG).show();
+                } else {
+                    HelpLauncher.launchUrl(PcView.this, managementUrl);
+                }
+
             default:
                 return super.onContextItemSelected(item);
         }
     }
-    
+
     private void removeComputer(ComputerDetails details) {
         managerBinder.removeComputer(details);
 
@@ -711,7 +852,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             }
         }
     }
-    
+
     private void updateComputer(ComputerDetails details) {
         ComputerObject existingEntry = null;
 
@@ -760,7 +901,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     openContextMenu(arg1);
                 } else if (computer.details.pairState != PairState.PAIRED) {
                     // Pair an unpaired machine by default
-                    doPair(computer.details);
+                    doPair(computer.details, null, null);
                 } else {
                     doAppList(computer.details, false, false);
                 }
@@ -783,6 +924,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         @Override
         public String toString() {
             return details.name;
+        }
+        public String guessManagementUrl() {
+            if (details.activeAddress == null) return null;
+            return "https://" + details.activeAddress.address + ":" + (details.guessExternalPort() + 1);
         }
     }
 }

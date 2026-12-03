@@ -1,0 +1,17 @@
+Artemis QuickBar is licensed under the GNU General Public License v3.
+See GPL-3.0.txt.
+
+Moonlight Android and moonlight-common-c by the Moonlight team and contributors.
+https://github.com/moonlight-stream/moonlight-android (v12.2)
+https://github.com/moonlight-stream/moonlight-common-c (874ac954)
+
+Artemis Android and the Apollo control-stream adaptation by ClassicOldSong
+(Yukino Song) and Artemis contributors.
+https://github.com/ClassicOldSong/moonlight-android (v20.2.6)
+https://github.com/ClassicOldSong/moonlight-common-c (84af637)
+
+Quick bar, monitor selection, two-finger gestures and zoomed input mapping
+adapted from Moonlit Artemis by 4had45 (4had).
+https://github.com/4had45/moonlit-artemis (v20.2.6-moonlit.1, feature commit 8b1f8a10)
+
+Artemis QuickBar is an independent fork.

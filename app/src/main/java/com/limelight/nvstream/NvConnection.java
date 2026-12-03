@@ -1,5 +1,7 @@
 package com.limelight.nvstream;
 
+import static java.lang.Thread.sleep;
+
 import android.app.ActivityManager;
 import android.content.Context;
 import android.net.ConnectivityManager;
@@ -19,6 +21,7 @@ import java.nio.ByteBuffer;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
+import java.util.Objects;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.Semaphore;
@@ -308,13 +311,16 @@ public class NvConnection {
         }
         
         // If there's a game running, resume it
-        if (h.getCurrentGame(serverInfo) != 0) {
+        if (h.getCurrentGame(serverInfo) != 0 || (h.getCurrentGameUUID(serverInfo) != null && !h.getCurrentGameUUID(serverInfo).isEmpty())) {
             try {
-                if (h.getCurrentGame(serverInfo) == app.getAppId()) {
-                    if (!h.launchApp(context, "resume", app.getAppId(), context.negotiatedHdr)) {
+                if (h.getCurrentGame(serverInfo) == app.getAppId() || Objects.equals(h.getCurrentGameUUID(serverInfo), app.getAppUUID())) {
+                    if (!h.launchApp(context, "resume", app.getAppUUID(), app.getAppId(), context.negotiatedHdr)) {
                         context.connListener.displayMessage("Failed to resume existing session");
                         return false;
                     }
+                } else if (Objects.equals(NvApp.REMOTE_INPUT_UUID, app.getAppUUID())) {
+                    // When launching InputOnly, we shouldn't try terminating the current running app
+                    return launchNotRunningApp(h, context);
                 } else {
                     return quitAndLaunch(h, context);
                 }
@@ -369,7 +375,7 @@ public class NvConnection {
     private boolean launchNotRunningApp(NvHTTP h, ConnectionContext context)
             throws IOException, XmlPullParserException {
         // Launch the app since it's not running
-        if (!h.launchApp(context, "launch", context.streamConfig.getApp().getAppId(), context.negotiatedHdr)) {
+        if (!h.launchApp(context, "launch", context.streamConfig.getApp().getAppUUID(), context.streamConfig.getApp().getAppId(), context.negotiatedHdr)) {
             context.connListener.displayMessage("Failed to launch application");
             return false;
         }
@@ -390,21 +396,46 @@ public class NvConnection {
 
                 context.connListener.stageStarting(appName);
 
-                try {
-                    if (!startApp()) {
-                        context.connListener.stageFailed(appName, 0, 0);
-                        return;
+                int tryCount = 0;
+
+                do {
+                    boolean retry = false;
+                    try {
+                        if (!startApp()) {
+                            retry = context.connListener.stageFailed(appName, 0, 0);
+                            if (!retry) {
+                                return;
+                            }
+                        }
+                        context.connListener.stageComplete(appName);
+                    } catch (HostHttpResponseException e) {
+                        e.printStackTrace();
+                        context.connListener.displayMessage(e.getMessage());
+                        retry = context.connListener.stageFailed(appName, 0, e.getErrorCode());
+                        if (!retry) {
+                            return;
+                        }
+                    } catch (XmlPullParserException | IOException e) {
+                        e.printStackTrace();
+                        context.connListener.displayMessage(e.getMessage());
+                        retry = context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 | MoonBridge.ML_PORT_FLAG_TCP_47989, tryCount < 2 ? 0 : -408);
+                        if (!retry) {
+                            return;
+                        }
                     }
-                    context.connListener.stageComplete(appName);
-                } catch (HostHttpResponseException e) {
-                    e.printStackTrace();
-                    context.connListener.displayMessage(e.getMessage());
-                    context.connListener.stageFailed(appName, 0, e.getErrorCode());
-                    return;
-                } catch (XmlPullParserException | IOException e) {
-                    e.printStackTrace();
-                    context.connListener.displayMessage(e.getMessage());
-                    context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 | MoonBridge.ML_PORT_FLAG_TCP_47989, 0);
+
+                    if (!retry) break;
+                    tryCount += 1;
+
+                    try {
+                        sleep(2000);
+                    } catch (InterruptedException e) {
+                        throw new RuntimeException(e);
+                    }
+                } while (tryCount < 5);
+
+                if (tryCount >= 5) {
+                    context.connListener.stageFailed(appName, 0, -408);
                     return;
                 }
 
@@ -448,6 +479,12 @@ public class NvConnection {
                 }
             }
         }).start();
+    }
+
+    public void sendExecServerCmd(final int cmdId) {
+        if (!isMonkey) {
+            MoonBridge.sendExecServerCmd(cmdId);
+        }
     }
     
     public void sendMouseMove(final short deltaX, final short deltaY)

@@ -251,4 +251,6 @@
     <string name="summary_disable_frame_drop">Може да намали малките засичания на някои устройства, но може и да увеличи забавянето</string>
     <string name="pcview_menu_eol">NVIDIA GameStream – прекратяване на услугата</string>
     <string name="videoformat_h264always">Предпочитане на H.264</string>
+    <string name="title_enable_commit_text">Разреши изпращане на текст на блокове (жестово/гласово въвеждане)</string>
+    <string name="summary_enable_commit_text">Изпраща текст от софтуерната клавиатура наведнъж (жестово писане, предложения, гласово диктуване). Възможно е да не работи с игри, които разчитат на по-символно въвеждане.</string>
 </resources>

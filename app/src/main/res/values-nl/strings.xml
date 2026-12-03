@@ -272,4 +272,6 @@
     <string name="title_analog_scrolling">Gebruik een analoge stick om te scrollen</string>
     <string name="summary_analog_scrolling">Selecteer een analoge stick om te scrollen in de muis-emulatiemodus</string>
     <string name="analogscroll_none">Geen (beide sticks bewegen de muis)</string>
+    <string name="title_enable_commit_text">Commit-tekstinvoer inschakelen (veeg/stem)</string>
+    <string name="summary_enable_commit_text">Stuurt meerteksts invoer van softwaretoetsenborden (veegtypen, voorspellingen, spraakdicteren) door naar de pc. Kan problemen geven bij games die per-toetsinvoer vereisen.</string>
 </resources>

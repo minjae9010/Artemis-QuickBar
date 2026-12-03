@@ -251,4 +251,6 @@
     <string name="analogscroll_right">Jobb analóg kar</string>
     <string name="analogscroll_left">Bal analóg kar</string>
     <string name="summary_checkbox_gamepad_motion_fallback">A készüléked beépített mozgásérzékelőinek használata, ha a szenzorokat nem támogatja a csatlakoztatott gamepad vagy az Android-verziód.\nMegjegyzés: Ha ezt bekapcsolod, előfordulhat, hogy a kontrollered PlayStation-kontrollerként jelenik meg a gazdagépen.</string>
+    <string name="title_enable_commit_text">Commit-szöveg bevitel engedélyezése (húzás/hang)</string>
+    <string name="summary_enable_commit_text">A képernyő-billentyűzetek többkarakteres szövegét (gesztusos gépelés, predikciók, hangalapú diktálás) továbbítja. Megzavarhatja azokat a játékokat, amelyek egyes gombnyomásokra támaszkodnak.</string>
 </resources>
