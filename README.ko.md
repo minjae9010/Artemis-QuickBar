@@ -42,6 +42,8 @@ Windows에서는 `gradlew.bat`를 사용하세요. 비루트 디버그 APK는 `a
 
 수동 배포가 필요한 경우에도 같은 서명 키를 사용하세요.
 
+키 설정만 확인하려면 **Run workflow**에서 `verify_only`를 켜세요. 현재 `main`을 빌드하고 서명을 검증하되 태그나 릴리스는 만들지 않습니다.
+
 QuickBar 자체 릴리스는 Moonlight 버전을 유지하고 `versionName`의 `-quickbar.N`에서 `N`만 올립니다. 예를 들어 `12.2-quickbar.2`의 다음 버전은 `12.2-quickbar.3`입니다. `versionCode`는 `app/build.gradle`에서 마지막으로 공개한 APK보다 큰 값으로 올리며(예: `316` → `317`), Moonlight 기반 버전이 바뀌어도 초기화하지 않습니다. 새 Moonlight 버전을 동기화할 때만 자체 릴리스 번호를 `.1`부터 시작합니다.
 
 수동으로 빌드하려면 `./gradlew :app:assembleNonRoot_gameRelease`를 실행한 다음 Android SDK Build-Tools의 `zipalign`과 `apksigner`로 APK를 정렬하고 서명·검증하세요. 기존 설치를 업데이트하려면 같은 릴리스 서명 인증서를 계속 사용해야 합니다. 개인 키는 저장소 밖에 백업하세요.

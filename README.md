@@ -42,6 +42,8 @@ Run `apksigner verify --print-certs` on a previously distributed QuickBar APK an
 
 For a manual release, use the same signing key and the steps below.
 
+Use `verify_only` in **Run workflow** to test the configured signing key on the current `main` without creating a tag or publishing an APK.
+
 For a QuickBar-only release, keep the Moonlight base in `versionName` and increment `-quickbar.N`, for example `12.2-quickbar.2` to `12.2-quickbar.3`. Increase `versionCode` in `app/build.gradle` beyond the last published APK code, for example `316` to `317`. The QuickBar suffix starts at `.1` when syncing a new Moonlight version, but `versionCode` never resets.
 
 Build with `./gradlew :app:assembleNonRoot_gameRelease`, zip-align the unsigned APK, and sign and verify it with Android SDK Build-Tools. Keep using the same release signing certificate and keep the private key backed up outside the repository. A different certificate cannot update existing installations.

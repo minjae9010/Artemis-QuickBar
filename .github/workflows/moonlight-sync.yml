@@ -9,6 +9,10 @@ on:
         description: Verify and publish the current main version without syncing Moonlight
         type: boolean
         default: false
+      verify_only:
+        description: Build and verify signing on the current main without publishing anything
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,13 +41,13 @@ jobs:
         id: candidate
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH_CURRENT: ${{ inputs.publish_current }}
+          TEST_CURRENT: ${{ inputs.publish_current || inputs.verify_only }}
           RELEASE_CERT: ${{ vars.QUICKBAR_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          if [[ "$PUBLISH_CURRENT" == true ]]; then
+          if [[ "$TEST_CURRENT" == true ]]; then
             if [[ -z "$RELEASE_CERT" ]]; then
-              echo 'Configure QUICKBAR_RELEASE_CERT_SHA256 to enable APK publishing.' >&2
+              echo 'Configure QUICKBAR_RELEASE_CERT_SHA256 to enable APK signing.' >&2
               exit 1
             fi
             read -r tag _ < ci/moonlight-upstream.txt
@@ -67,7 +71,7 @@ jobs:
 
   verify:
     needs: prepare
-    if: needs.prepare.outputs.changed == 'true' || inputs.publish_current == true
+    if: needs.prepare.outputs.changed == 'true' || inputs.publish_current == true || inputs.verify_only == true
     uses: ./.github/workflows/android-ci.yml
     permissions:
       contents: read
@@ -113,8 +117,8 @@ jobs:
           git push origin "$CANDIDATE_SHA:refs/heads/main"
           echo "Integrated tested Moonlight $UPSTREAM_TAG ($CANDIDATE_SHA) into main." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Confirm the manual release is still at the tip of main
-        if: inputs.publish_current == true
+      - name: Confirm the manually selected commit is still at the tip of main
+        if: inputs.publish_current == true || inputs.verify_only == true
         env:
           CANDIDATE_SHA: ${{ needs.prepare.outputs.sha }}
         run: |
@@ -142,13 +146,17 @@ jobs:
         with:
           name: quickbar-unsigned-release
           path: ${{ runner.temp }}/quickbar-unsigned-release
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
 
       - name: Confirm release source and install Android signing tools
         run: |
           set -euo pipefail
           git fetch --no-tags origin refs/heads/main
           git merge-base --is-ancestor "$CANDIDATE_SHA" FETCH_HEAD
-          sdkmanager --install 'build-tools;36.0.0'
+          bash ci/android-sdk.sh --build-tools-only
 
       - name: Sign and verify the tested APK
         id: apk
@@ -161,8 +169,13 @@ jobs:
         run: bash ci/sign-quickbar-apk.sh
 
       - name: Publish the signed APK on GitHub Releases
+        if: inputs.verify_only != true
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.apk.outputs.tag }}
           RELEASE_VERSION_CODE: ${{ steps.apk.outputs.version_code }}
         run: python3 ci/publish_quickbar_apk.py
+
+      - name: Record signing-only result
+        if: inputs.verify_only == true
+        run: echo 'Verified APK signing. No tag or release was published.' >> "$GITHUB_STEP_SUMMARY"
