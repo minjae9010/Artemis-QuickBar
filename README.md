@@ -28,6 +28,12 @@ git submodule update --init --recursive
 
 On Windows, use `gradlew.bat`. The standard non-root APK is generated at `app/build/outputs/apk/nonRoot_game/debug/app-nonRoot_game-debug.apk`. Its Android application ID is `com.limelight.artemisquickbar.debug`. It keeps separate settings and pairing data from the original distributions.
 
+## CI and Moonlight updates
+
+[Android CI](https://github.com/minjae9010/Artemis-QuickBar/actions/workflows/android-ci.yml) runs on `main` pushes and pull requests. It runs JVM tests, builds both non-root APK variants, verifies package IDs, and installs the debug APK on an API 35 emulator to check that the computer list and settings open. The completed run provides the debug APK and test reports. It does not connect to a real Sunshine or Apollo host.
+
+[Moonlight release sync](https://github.com/minjae9010/Artemis-QuickBar/actions/workflows/moonlight-sync.yml) checks official stable Moonlight Android releases every three hours and can also be run manually. [`ci/moonlight-upstream.txt`](ci/moonlight-upstream.txt) records the last integrated tag and commit. The sync keeps the fork's workflows and application IDs, adjusts the QuickBar version, and only fast-forwards `main` to the exact tested merge. If the merge conflicts, verification fails, or `main` advances meanwhile, it leaves `main` unchanged. Inspect the failed run, resolve conflicts on a review branch if needed, and rerun the sync. Signed public releases still use the process below.
+
 ## Maintainer releases
 
 Increase both the version name and `versionCode` in `app/build.gradle`. Build with `./gradlew :app:assembleNonRoot_gameRelease`, zip-align the unsigned APK, and sign and verify it with Android SDK Build-Tools. Keep using the same release signing certificate and keep the private key backed up outside the repository. A different certificate cannot update existing installations.

@@ -28,6 +28,12 @@ git submodule update --init --recursive
 
 Windows에서는 `gradlew.bat`를 사용하세요. 비루트 디버그 APK는 `app/build/outputs/apk/nonRoot_game/debug/app-nonRoot_game-debug.apk`에 생성됩니다. 앱 ID는 `com.limelight.artemisquickbar.debug`이며 기존 배포판과 설정 및 페어링 데이터를 공유하지 않습니다.
 
+## CI와 Moonlight 업데이트
+
+[Android CI](https://github.com/minjae9010/Artemis-QuickBar/actions/workflows/android-ci.yml)는 `main`에 푸시하거나 PR을 열 때 실행됩니다. JVM 테스트, 비루트 디버그·릴리스 APK 빌드, 패키지 ID 확인을 수행합니다. Android API 35 에뮬레이터에는 디버그 APK를 설치해 컴퓨터 목록과 설정 화면이 열리는지 확인합니다. 실행 결과에서 디버그 APK와 테스트 보고서를 받을 수 있습니다. 실제 Sunshine·Apollo 호스트에 연결해 스트리밍을 검증하지는 않습니다.
+
+[Moonlight 릴리스 동기화](https://github.com/minjae9010/Artemis-QuickBar/actions/workflows/moonlight-sync.yml)는 공식 안정판을 3시간마다 확인하며 수동 실행도 가능합니다. 마지막으로 적용한 태그와 커밋은 [`ci/moonlight-upstream.txt`](ci/moonlight-upstream.txt)에 기록합니다. QuickBar의 워크플로와 앱 ID는 유지하고 버전을 갱신한 뒤, 테스트를 통과한 병합 커밋만 `main`에 반영합니다. 충돌하거나 테스트에 실패하거나 실행 중 다른 커밋이 `main`에 들어오면 `main`을 변경하지 않습니다. 공개 배포용 서명 APK는 아래 절차를 따릅니다.
+
 ## 릴리스 배포
 
 `app/build.gradle`에서 `versionName`과 `versionCode`를 모두 올리세요. `./gradlew :app:assembleNonRoot_gameRelease`로 빌드한 다음, Android SDK Build-Tools를 사용해 서명되지 않은 APK를 `zipalign`으로 정렬하고 서명한 뒤 검증합니다. 기존 설치를 업데이트하려면 같은 릴리스 서명 인증서를 계속 사용해야 합니다. 개인 키는 저장소 밖에 백업하세요.

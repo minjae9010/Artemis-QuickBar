@@ -1,0 +1,95 @@
+name: Moonlight release sync
+
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moonlight-release-sync
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.candidate.outputs.changed }}
+      base: ${{ steps.candidate.outputs.base }}
+      sha: ${{ steps.candidate.outputs.sha }}
+      tag: ${{ steps.candidate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch latest stable release and prepare a merge
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/moonlight-stream/moonlight-android/releases/latest \
+            --jq 'select(.draft == false and .prerelease == false) | .tag_name')
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 ci/sync_moonlight.py "$tag" \
+            --bundle "$RUNNER_TEMP/moonlight-candidate/moonlight.bundle" --outputs "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.candidate.outputs.changed == 'true'
+        with:
+          name: moonlight-candidate
+          path: ${{ runner.temp }}/moonlight-candidate/moonlight.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    uses: ./.github/workflows/android-ci.yml
+    permissions:
+      contents: read
+    with:
+      candidate_sha: ${{ needs.prepare.outputs.sha }}
+
+  publish:
+    needs: [prepare, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: moonlight-candidate
+          path: ${{ runner.temp }}/moonlight-candidate
+
+      - name: Fast-forward main to the tested commit only
+        env:
+          BASE_SHA: ${{ needs.prepare.outputs.base }}
+          CANDIDATE_SHA: ${{ needs.prepare.outputs.sha }}
+          UPSTREAM_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Fetch objects, never check out or execute the candidate in this write job.
+          git fetch "$RUNNER_TEMP/moonlight-candidate/moonlight.bundle" refs/heads/moonlight-sync
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse "$CANDIDATE_SHA^1")" = "$BASE_SHA"
+          git diff --exit-code "$BASE_SHA" "$CANDIDATE_SHA" -- .github ci ':!ci/moonlight-upstream.txt'
+          git fetch --no-tags origin refs/heads/main
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$BASE_SHA" ]]; then
+            echo 'main advanced while tests were running. The next sync will retry against the new main.' >&2
+            exit 1
+          fi
+          git push origin "$CANDIDATE_SHA:refs/heads/main"
+          echo "Integrated tested Moonlight $UPSTREAM_TAG ($CANDIDATE_SHA) into main." >> "$GITHUB_STEP_SUMMARY"
