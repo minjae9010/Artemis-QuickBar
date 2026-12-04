@@ -2,7 +2,14 @@
 buildscript {
     repositories {
         mavenCentral()
-        google()
+        exclusiveContent {
+            forRepository { google() }
+            filter {
+                includeGroupAndSubgroups('com.android')
+                includeGroupAndSubgroups('androidx')
+                includeGroup('com.google.testing.platform')
+            }
+        }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:9.4.0'
@@ -12,8 +19,18 @@ buildscript {
 allprojects {
     repositories {
         mavenCentral()
-        google()
-        maven { url = uri("https://jitpack.io") }
+        exclusiveContent {
+            forRepository { google() }
+            filter {
+                includeGroupAndSubgroups('com.android')
+                includeGroupAndSubgroups('androidx')
+                includeGroup('com.google.testing.platform')
+            }
+        }
+        exclusiveContent {
+            forRepository { maven { url = uri("https://jitpack.io") } }
+            filter { includeGroup('com.github.cgutman') }
+        }
     }
 }
 
