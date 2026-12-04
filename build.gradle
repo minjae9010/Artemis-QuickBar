@@ -51,6 +51,8 @@ gradle.projectsEvaluated {
 
 subprojects { subProj ->
     subProj.tasks.withType(Test).configureEach {
+        // Use the same Maven Central endpoint as Gradle for Robolectric's SDK jars.
+        systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
         // Always execute tests; bypass up-to-date checks
         outputs.upToDateWhen { false }
 
