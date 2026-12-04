@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '23 */3 * * *'
   workflow_dispatch:
+    inputs:
+      publish_current:
+        description: Verify and publish the current main version without syncing Moonlight
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,8 +37,19 @@ jobs:
         id: candidate
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_CURRENT: ${{ inputs.publish_current }}
+          RELEASE_CERT: ${{ vars.QUICKBAR_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
+          if [[ "$PUBLISH_CURRENT" == true ]]; then
+            if [[ -z "$RELEASE_CERT" ]]; then
+              echo 'Configure QUICKBAR_RELEASE_CERT_SHA256 to enable APK publishing.' >&2
+              exit 1
+            fi
+            read -r tag _ < ci/moonlight-upstream.txt
+            printf 'changed=false\nsha=%s\ntag=%s\n' "$(git rev-parse HEAD)" "$tag" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           tag=$(gh api repos/moonlight-stream/moonlight-android/releases/latest \
             --jq 'select(.draft == false and .prerelease == false) | .tag_name')
           git config user.name 'github-actions[bot]'
@@ -51,14 +67,15 @@ jobs:
 
   verify:
     needs: prepare
-    if: needs.prepare.outputs.changed == 'true'
+    if: needs.prepare.outputs.changed == 'true' || inputs.publish_current == true
     uses: ./.github/workflows/android-ci.yml
     permissions:
       contents: read
     with:
-      candidate_sha: ${{ needs.prepare.outputs.sha }}
+      candidate_sha: ${{ needs.prepare.outputs.changed == 'true' && needs.prepare.outputs.sha || '' }}
+      upload_release_apk: ${{ vars.QUICKBAR_RELEASE_CERT_SHA256 != '' }}
 
-  publish:
+  integrate:
     needs: [prepare, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -70,11 +87,13 @@ jobs:
           fetch-depth: 0
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.prepare.outputs.changed == 'true'
         with:
           name: moonlight-candidate
           path: ${{ runner.temp }}/moonlight-candidate
 
       - name: Fast-forward main to the tested commit only
+        if: needs.prepare.outputs.changed == 'true'
         env:
           BASE_SHA: ${{ needs.prepare.outputs.base }}
           CANDIDATE_SHA: ${{ needs.prepare.outputs.sha }}
@@ -93,3 +112,57 @@ jobs:
           fi
           git push origin "$CANDIDATE_SHA:refs/heads/main"
           echo "Integrated tested Moonlight $UPSTREAM_TAG ($CANDIDATE_SHA) into main." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Confirm the manual release is still at the tip of main
+        if: inputs.publish_current == true
+        env:
+          CANDIDATE_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE_SHA"
+
+  release:
+    needs: [prepare, verify, integrate]
+    if: vars.QUICKBAR_RELEASE_CERT_SHA256 != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: apk-release
+    permissions:
+      contents: write
+    env:
+      CANDIDATE_SHA: ${{ needs.prepare.outputs.sha }}
+      UPSTREAM_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      # Check out the workflow's original commit, never the auto-merged candidate.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: quickbar-unsigned-release
+          path: ${{ runner.temp }}/quickbar-unsigned-release
+
+      - name: Confirm release source and install Android signing tools
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/main
+          git merge-base --is-ancestor "$CANDIDATE_SHA" FETCH_HEAD
+          sdkmanager --install 'build-tools;36.0.0'
+
+      - name: Sign and verify the tested APK
+        id: apk
+        env:
+          QUICKBAR_RELEASE_CERT_SHA256: ${{ vars.QUICKBAR_RELEASE_CERT_SHA256 }}
+          QUICKBAR_KEYSTORE_BASE64: ${{ secrets.QUICKBAR_KEYSTORE_BASE64 }}
+          QUICKBAR_KEYSTORE_PASSWORD: ${{ secrets.QUICKBAR_KEYSTORE_PASSWORD }}
+          QUICKBAR_KEY_ALIAS: ${{ secrets.QUICKBAR_KEY_ALIAS }}
+          QUICKBAR_KEY_PASSWORD: ${{ secrets.QUICKBAR_KEY_PASSWORD }}
+        run: bash ci/sign-quickbar-apk.sh
+
+      - name: Publish the signed APK on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.apk.outputs.tag }}
+          RELEASE_VERSION_CODE: ${{ steps.apk.outputs.version_code }}
+        run: python3 ci/publish_quickbar_apk.py

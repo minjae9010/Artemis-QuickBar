@@ -12,6 +12,10 @@ on:
         description: Exact commit from the upstream candidate bundle in this run
         type: string
         default: ''
+      upload_release_apk:
+        description: Pass the verified unsigned APK to the release job in this run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,6 +55,15 @@ jobs:
       - name: Test the release-sync logic
         run: python3 -m unittest discover -s ci/tests -v
 
+      - name: Check the QuickBar version against its Moonlight base
+        run: |
+          python3 - <<'PY'
+          from ci.sync_moonlight import GRADLE, TRACKED, quickbar_version
+
+          name, code = quickbar_version(GRADLE.read_text(encoding='utf-8'), TRACKED.read_text(encoding='utf-8'))
+          print(f'QuickBar {name}, Android versionCode {code}')
+          PY
+
       - name: Install SDK and initialize the native source
         run: |
           bash ci/android-sdk.sh
@@ -77,6 +90,14 @@ jobs:
           arch: x86_64
           target: google_apis
           script: bash ci/android-smoke.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.upload_release_apk == true || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        with:
+          name: quickbar-unsigned-release
+          path: app/build/outputs/apk/nonRoot_game/release/app-nonRoot_game-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()

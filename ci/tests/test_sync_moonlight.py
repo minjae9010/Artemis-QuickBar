@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from ci.sync_moonlight import TRACKED, candidate
+from ci.sync_moonlight import TRACKED, candidate, quickbar_version
 
 
 BASE_GRADLE = '''android {
@@ -120,6 +120,16 @@ class MoonlightSyncTest(unittest.TestCase):
         self.git(self.upstream, "tag", "-f", "v12.2")
         with self.assertRaisesRegex(ValueError, "moved the tracked release tag"):
             self.prepare("v12.2")
+
+
+class QuickBarVersionTest(unittest.TestCase):
+    def test_quickbar_revision_must_be_positive_and_match_tracked_moonlight(self):
+        tracked = f"v12.2 {'a' * 40}\n"
+        self.assertEqual(quickbar_version(BASE_GRADLE.replace('"12.2"', '"12.2-quickbar.3"'), tracked),
+                         ("12.2-quickbar.3", 315))
+        for name in ("12.2-quickbar.0", "12.3-quickbar.3", "12.2"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                quickbar_version(BASE_GRADLE.replace('"12.2"', f'"{name}"'), tracked)
 
 
 if __name__ == "__main__":

@@ -32,6 +32,18 @@ def version(gradle):
     return names[0][3], int(codes[0][2])
 
 
+def quickbar_version(gradle, tracked):
+    name, code = version(gradle)
+    tag, sha = tracked.split()
+    if not TAG.fullmatch(tag) or not SHA.fullmatch(sha):
+        raise ValueError("Invalid tracked Moonlight release")
+    if not re.fullmatch(rf"{re.escape(tag[1:])}-quickbar\.[1-9][0-9]*", name):
+        raise ValueError(f"Expected a QuickBar version based on Moonlight {tag}, got {name}")
+    if not 0 < code <= 2147483647:
+        raise ValueError("Invalid Android versionCode")
+    return name, code
+
+
 def set_version(gradle, name, code):
     version(gradle)
     gradle = NAME.sub(lambda m: f"{m[1]}{m[2]}{name}{m[2]}", gradle)
@@ -104,7 +116,9 @@ def candidate(tag, upstream=UPSTREAM):
         gradle = set_version(GRADLE.read_text(encoding="utf-8"), name, code)
         check_identity(gradle)
         GRADLE.write_text(gradle, encoding="utf-8", newline="\n")
-        TRACKED.write_text(f"{tag} {upstream_sha}\n", encoding="utf-8")
+        tracked = f"{tag} {upstream_sha}\n"
+        quickbar_version(gradle, tracked)
+        TRACKED.write_text(tracked, encoding="utf-8")
         git("add", "--", filename, TRACKED.as_posix())
         git("commit", "-m", f"Sync Moonlight Android {tag}")
     except (OSError, ValueError, subprocess.CalledProcessError):
