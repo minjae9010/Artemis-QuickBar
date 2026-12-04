@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 
 UPSTREAM_TAG = re.compile(r"v[0-9]+(?:\.[0-9]+){1,2}")
@@ -88,8 +89,14 @@ def publish(repo, server, sha, upstream_tag, tag, code, apk):
         notes = (f"[{apk.name}]({url}) is the manual download. The compatibility asset contains the same signed APK.\n\n"
                  f"Based on Moonlight Android {upstream_tag}. Built and verified from `{sha}`.\n\n{marker}")
         run("gh", "release", "create", tag, "--repo", repo, "--verify-tag", "--draft",
-            "--title", f"Artemis QuickBar {tag[1:]}", "--notes", notes)
-        existing, _ = find_release(repo, tag)
+            "--title", f"Artemis QuickBar {tag}", "--notes", notes)
+        # GitHub can acknowledge draft creation before the release list sees it.
+        for delay in (0, 1, 2, 4, 8):
+            if delay:
+                time.sleep(delay)
+            existing, _ = find_release(repo, tag)
+            if existing is not None:
+                break
 
     if not existing or not existing["draft"] or marker not in (existing.get("body") or ""):
         raise ValueError(f"Expected workflow-owned draft for {tag}")

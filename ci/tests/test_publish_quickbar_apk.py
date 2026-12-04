@@ -40,12 +40,16 @@ class PublishQuickBarTest(unittest.TestCase):
                 self.assertEqual(upload.read_bytes(), self.apk.read_bytes())
             return ""
 
-        with patch.object(release, "run", side_effect=call) as run, patch.object(release, "api") as api:
-            api.side_effect = [[[]], [[self.draft]], dict(self.draft, assets=self.assets)]
+        with patch.object(release, "run", side_effect=call) as run, patch.object(release, "api") as api, \
+             patch.object(release.time, "sleep") as sleep:
+            api.side_effect = [[[]], [[]], [[self.draft]], dict(self.draft, assets=self.assets)]
             self.assertIn("Published signed", self.publish())
+            sleep.assert_called_once_with(1)
         calls = [call.args for call in run.call_args_list]
         self.assertIn(("git", "push", "origin", f"{self.sha}:{self.ref}"), calls)
-        self.assertIn("--draft", next(call for call in calls if call[:3] == ("gh", "release", "create")))
+        create = next(call for call in calls if call[:3] == ("gh", "release", "create"))
+        self.assertIn("--draft", create)
+        self.assertIn(f"Artemis QuickBar {self.tag}", create)
         self.assertEqual(calls[-3][:5], ("gh", "release", "upload", self.tag, str(self.apk)))
         self.assertEqual(calls[-2][:4], ("gh", "release", "upload", self.tag))
         self.assertTrue(calls[-2][4].endswith("Artemis-QuickBar-317.apk#Legacy auto-update compatibility"))
