@@ -24,6 +24,7 @@ allprojects {
             filter {
                 includeGroupAndSubgroups('com.android')
                 includeGroupAndSubgroups('androidx')
+                includeGroup('com.google.android.material')
                 includeGroup('com.google.testing.platform')
             }
         }
