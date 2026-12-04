@@ -6,11 +6,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 
 
 UPSTREAM_TAG = re.compile(r"v[0-9]+(?:\.[0-9]+){1,2}")
-RELEASE_TAG = re.compile(r"v[0-9]+(?:\.[0-9]+){1,2}-quickbar\.[0-9]+")
 APK_NAME = re.compile(r"Artemis-QuickBar-([1-9][0-9]{0,9})\.apk")
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -50,10 +51,13 @@ def commit_at_tag(ref):
 
 
 def publish(repo, server, sha, upstream_tag, tag, code, apk):
-    if not (SHA.fullmatch(sha) and RELEASE_TAG.fullmatch(tag) and UPSTREAM_TAG.fullmatch(upstream_tag)):
+    if not (SHA.fullmatch(sha) and UPSTREAM_TAG.fullmatch(upstream_tag)
+            and re.fullmatch(rf"{re.escape(upstream_tag)}\.[1-9][0-9]*", tag)):
         raise ValueError("Invalid release tag or source revision")
-    if not (0 < code <= 2147483647 and apk.name == f"Artemis-QuickBar-{code}.apk"):
+    if not (0 < code <= 2147483647 and apk.name == f"Artemis-QuickBar-{tag}.apk"):
         raise ValueError("Invalid APK version or file name")
+    legacy_name = f"Artemis-QuickBar-{code}.apk"
+    names = (apk.name, legacy_name)
     with apk.open("rb") as file:
         digest = "sha256:" + hashlib.file_digest(file, "sha256").hexdigest()
 
@@ -66,8 +70,9 @@ def publish(repo, server, sha, upstream_tag, tag, code, apk):
 
     existing, latest_code = find_release(repo, tag)
     if existing and not existing["draft"]:
-        url = f"{server}/{repo}/releases/download/{tag}/{apk.name}"
-        if target != sha or existing["prerelease"] or not has_asset(existing, apk.name, url=url):
+        if target != sha or existing["prerelease"] or not all(
+            has_asset(existing, name, url=f"{server}/{repo}/releases/download/{tag}/{name}") for name in names
+        ):
             raise ValueError(f"Existing release {tag} does not match the expected tag and APK")
         return f"Release {tag} is already published."
     if code <= latest_code:
@@ -79,7 +84,9 @@ def publish(repo, server, sha, upstream_tag, tag, code, apk):
     if target is None:
         run("git", "push", "origin", f"{sha}:{ref}")
     if existing is None:
-        notes = f"Based on Moonlight Android {upstream_tag}. Built and verified from `{sha}`.\n\n{marker}"
+        url = f"{server}/{repo}/releases/download/{tag}/{apk.name}"
+        notes = (f"[{apk.name}]({url}) is the manual download. The compatibility asset contains the same signed APK.\n\n"
+                 f"Based on Moonlight Android {upstream_tag}. Built and verified from `{sha}`.\n\n{marker}")
         run("gh", "release", "create", tag, "--repo", repo, "--verify-tag", "--draft",
             "--title", f"Artemis QuickBar {tag[1:]}", "--notes", notes)
         existing, _ = find_release(repo, tag)
@@ -88,11 +95,17 @@ def publish(repo, server, sha, upstream_tag, tag, code, apk):
         raise ValueError(f"Expected workflow-owned draft for {tag}")
     if not has_asset(existing, apk.name, digest=digest):
         run("gh", "release", "upload", tag, str(apk), "--repo", repo, "--clobber")
+    if not has_asset(existing, legacy_name, digest=digest):
+        # Installed builds already look up the numeric filename. Publish identical
+        # bytes under that name as well so they can update without reinstalling.
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = shutil.copyfile(apk, Path(tmp) / legacy_name)
+            run("gh", "release", "upload", tag, f"{legacy}#Legacy auto-update compatibility", "--repo", repo, "--clobber")
 
     endpoint = f"repos/{repo}/releases/{existing['id']}"
     uploaded = api(endpoint)
-    if not uploaded["draft"] or not has_asset(uploaded, apk.name, digest=digest):
-        raise ValueError("GitHub did not report the expected APK SHA-256 on the draft")
+    if not uploaded["draft"] or not all(has_asset(uploaded, name, digest=digest) for name in names):
+        raise ValueError("GitHub did not report the expected APK SHA-256 for both draft assets")
     run("gh", "api", "--method", "PATCH", endpoint, "-F", "draft=false", "-f", "make_latest=true")
     return f"Published signed {apk.name} as {tag}."
 
@@ -100,9 +113,10 @@ def publish(repo, server, sha, upstream_tag, tag, code, apk):
 def main():
     env = os.environ
     code = int(env["RELEASE_VERSION_CODE"])
-    apk = Path(env["RUNNER_TEMP"]) / "quickbar-signed-release" / f"Artemis-QuickBar-{code}.apk"
+    tag = env["RELEASE_TAG"]
+    apk = Path(env["RUNNER_TEMP"]) / "quickbar-signed-release" / f"Artemis-QuickBar-{tag}.apk"
     result = publish(env["GITHUB_REPOSITORY"], env["GITHUB_SERVER_URL"], env["CANDIDATE_SHA"],
-                     env["UPSTREAM_TAG"], env["RELEASE_TAG"], code, apk)
+                     env["UPSTREAM_TAG"], tag, code, apk)
     print(result)
     with Path(env["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         summary.write(result + "\n")

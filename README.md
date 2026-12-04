@@ -44,11 +44,11 @@ For a manual release, use the same signing key and the steps below.
 
 Use `verify_only` in **Run workflow** to test the configured signing key on the current `main` without creating a tag or publishing an APK.
 
-For a QuickBar-only release, keep the Moonlight base in `versionName` and increment `-quickbar.N`, for example `12.2-quickbar.2` to `12.2-quickbar.3`. Increase `versionCode` in `app/build.gradle` beyond the last published APK code, for example `316` to `317`. The QuickBar suffix starts at `.1` when syncing a new Moonlight version, but `versionCode` never resets.
+The version is the full Moonlight version followed by the QuickBar patch number. For example, the fourth QuickBar patch on Moonlight `12.2` is `12.2.4`, tagged `v12.2.4`. For a QuickBar-only release, increment only the last number. When syncing a new Moonlight version, start at `.1` (`12.3.1` for Moonlight `12.3`, or `12.3.2.1` for Moonlight `12.3.2`). The internal Android `versionCode` in `app/build.gradle` always increases, even when the QuickBar patch number resets.
 
 Build with `./gradlew :app:assembleNonRoot_gameRelease`, zip-align the unsigned APK, and sign and verify it with Android SDK Build-Tools. Keep using the same release signing certificate and keep the private key backed up outside the repository. A different certificate cannot update existing installations.
 
-Publish a stable GitHub Release at the matching source tag (for example, `v12.2-quickbar.2`), with the universal APK named `Artemis-QuickBar-<versionCode>.apk` (for example, `Artemis-QuickBar-316.apk`). The updater uses GitHub's SHA-256 asset digest and only accepts a code greater than the installed one. For this repository the feed is [the latest stable release](https://github.com/minjae9010/Artemis-QuickBar/releases/latest). Forks should update the feed location in `UpdateRelease.java`.
+Publish the stable GitHub Release at the matching source tag and name the universal APK `Artemis-QuickBar-<tag>.apk`, for example `Artemis-QuickBar-v12.2.4.apk`. Upload the same signed APK as `Artemis-QuickBar-<versionCode>.apk` for compatibility with existing in-app updates. The updater verifies the asset SHA-256 and accepts only a code greater than the installed one. Its feed is [the latest stable release](https://github.com/minjae9010/Artemis-QuickBar/releases/latest). Forks should update the feed location in `UpdateRelease.java`.
 
 ## Upstream projects
 

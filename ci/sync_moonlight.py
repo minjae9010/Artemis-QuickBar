@@ -37,7 +37,7 @@ def quickbar_version(gradle, tracked):
     tag, sha = tracked.split()
     if not TAG.fullmatch(tag) or not SHA.fullmatch(sha):
         raise ValueError("Invalid tracked Moonlight release")
-    if not re.fullmatch(rf"{re.escape(tag[1:])}-quickbar\.[1-9][0-9]*", name):
+    if not re.fullmatch(rf"{re.escape(tag[1:])}\.[1-9][0-9]*", name):
         raise ValueError(f"Expected a QuickBar version based on Moonlight {tag}, got {name}")
     if not 0 < code <= 2147483647:
         raise ValueError("Invalid Android versionCode")
@@ -98,7 +98,7 @@ def candidate(tag, upstream=UPSTREAM):
     filename = GRADLE.as_posix()
     _, fork_code = version(git("show", f"{base}:{filename}").stdout)
     _, upstream_code = version(git("show", f"{upstream_sha}:{filename}").stdout)
-    name, code = f"{tag[1:]}-quickbar.1", max(fork_code + 1, upstream_code)
+    name, code = f"{tag[1:]}.1", max(fork_code + 1, upstream_code)
     git("merge", "--no-ff", "--no-commit", upstream_sha, check=False)
     has_merge = git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
     if not has_merge:

@@ -43,7 +43,7 @@ class MoonlightSyncTest(unittest.TestCase):
 
         self.git(self.upstream, "clone", str(self.upstream), str(self.fork))
         self.identity(self.fork)
-        fork_gradle = (BASE_GRADLE.replace('"12.2"', '"12.2-quickbar.2"')
+        fork_gradle = (BASE_GRADLE.replace('"12.2"', '"12.2.2"')
                        .replace("315", "316").replace('"com.limelight.root"', '"com.limelight.artemisquickbar.root"')
                        .replace('"com.limelight"', '"com.limelight.artemisquickbar"')
                        .replace("nonRoot {", "nonRoot_game {"))
@@ -100,7 +100,7 @@ class MoonlightSyncTest(unittest.TestCase):
         self.assertTrue((self.fork / ".github/workflows/fork.yml").exists())
         self.assertFalse((self.fork / ".github/workflows/new.yml").exists())
         gradle = (self.fork / "app/build.gradle").read_text()
-        self.assertIn('versionName "12.3-quickbar.1"', gradle)
+        self.assertIn('versionName "12.3.1"', gradle)
         self.assertIn("versionCode = 317", gradle)
         self.assertIn("compileSdk 38", gradle)
         self.assertIsNone(self.prepare("v12.3"))
@@ -125,11 +125,18 @@ class MoonlightSyncTest(unittest.TestCase):
 class QuickBarVersionTest(unittest.TestCase):
     def test_quickbar_revision_must_be_positive_and_match_tracked_moonlight(self):
         tracked = f"v12.2 {'a' * 40}\n"
-        self.assertEqual(quickbar_version(BASE_GRADLE.replace('"12.2"', '"12.2-quickbar.3"'), tracked),
-                         ("12.2-quickbar.3", 315))
-        for name in ("12.2-quickbar.0", "12.3-quickbar.3", "12.2"):
+        self.assertEqual(quickbar_version(BASE_GRADLE.replace('"12.2"', '"12.2.4"'), tracked),
+                         ("12.2.4", 315))
+        for name in ("12.2.0", "12.3.3", "12.2", "12.2-quickbar.3"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 quickbar_version(BASE_GRADLE.replace('"12.2"', f'"{name}"'), tracked)
+
+    def test_three_component_upstream_keeps_its_own_patch(self):
+        tracked = f"v12.2.2 {'a' * 40}\n"
+        gradle = BASE_GRADLE.replace('"12.2"', '"12.2.2.1"')
+        self.assertEqual(quickbar_version(gradle, tracked), ("12.2.2.1", 315))
+        with self.assertRaises(ValueError):
+            quickbar_version(BASE_GRADLE.replace('"12.2"', '"12.2.2"'), tracked)
 
 
 if __name__ == "__main__":

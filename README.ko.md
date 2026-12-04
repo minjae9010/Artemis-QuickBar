@@ -44,11 +44,11 @@ Windows에서는 `gradlew.bat`를 사용하세요. 비루트 디버그 APK는 `a
 
 키 설정만 확인하려면 **Run workflow**에서 `verify_only`를 켜세요. 현재 `main`을 빌드하고 서명을 검증하되 태그나 릴리스는 만들지 않습니다.
 
-QuickBar 자체 릴리스는 Moonlight 버전을 유지하고 `versionName`의 `-quickbar.N`에서 `N`만 올립니다. 예를 들어 `12.2-quickbar.2`의 다음 버전은 `12.2-quickbar.3`입니다. `versionCode`는 `app/build.gradle`에서 마지막으로 공개한 APK보다 큰 값으로 올리며(예: `316` → `317`), Moonlight 기반 버전이 바뀌어도 초기화하지 않습니다. 새 Moonlight 버전을 동기화할 때만 자체 릴리스 번호를 `.1`부터 시작합니다.
+Moonlight 원본 버전 뒤에 QuickBar 패치 번호를 붙입니다. 예를 들어 Moonlight `12.2`의 네 번째 QuickBar 패치는 `12.2.4`이고, GitHub 태그는 `v12.2.4`입니다. QuickBar만 수정할 때는 마지막 번호만 올립니다. 새 Moonlight 버전을 동기화할 때는 `.1`부터 시작합니다. 원본이 `12.3`이면 `12.3.1`, 원본이 `12.3.2`이면 `12.3.2.1`입니다. `app/build.gradle`의 안드로이드 내부 `versionCode`는 항상 증가시키고 초기화하지 않습니다.
 
 수동으로 빌드하려면 `./gradlew :app:assembleNonRoot_gameRelease`를 실행한 다음 Android SDK Build-Tools의 `zipalign`과 `apksigner`로 APK를 정렬하고 서명·검증하세요. 기존 설치를 업데이트하려면 같은 릴리스 서명 인증서를 계속 사용해야 합니다. 개인 키는 저장소 밖에 백업하세요.
 
-소스와 일치하는 태그(예: `v12.2-quickbar.2`)로 안정 버전 GitHub Release를 게시하고, 범용 APK를 `Artemis-QuickBar-<versionCode>.apk` 형식(예: `Artemis-QuickBar-316.apk`)으로 첨부하세요. 업데이트 기능은 GitHub가 제공하는 APK의 SHA-256 체크섬을 사용하며, 설치된 버전보다 `versionCode`가 높은 경우만 허용합니다. 이 저장소는 [최신 안정 릴리스](https://github.com/minjae9010/Artemis-QuickBar/releases/latest)를 확인합니다. 이 저장소를 바탕으로 별도로 배포하는 경우 `UpdateRelease.java`에서 업데이트 확인 대상을 변경하세요.
+소스와 일치하는 태그로 안정판 GitHub Release를 게시하고, 기본 다운로드 APK는 `Artemis-QuickBar-v12.2.4.apk`처럼 태그가 들어간 이름으로 첨부하세요. 기존 앱의 자동 업데이트가 계속 동작하도록 같은 서명 APK를 `Artemis-QuickBar-<versionCode>.apk`라는 호환용 이름으로도 첨부합니다. 앱은 [최신 안정 릴리스](https://github.com/minjae9010/Artemis-QuickBar/releases/latest)를 확인하며, APK의 SHA-256과 더 높은 `versionCode`를 검증합니다. 별도로 배포하는 경우 `UpdateRelease.java`에서 업데이트 확인 대상을 변경하세요.
 
 ## 기반 프로젝트
 

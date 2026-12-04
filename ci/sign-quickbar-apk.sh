@@ -38,7 +38,7 @@ unset QUICKBAR_KEYSTORE_BASE64
 "$tools/zipalign" -P 16 -f 4 "$input" "$scratch/aligned.apk"
 
 mkdir -p "$RUNNER_TEMP/quickbar-signed-release"
-apk="$RUNNER_TEMP/quickbar-signed-release/Artemis-QuickBar-$version_code.apk"
+apk="$RUNNER_TEMP/quickbar-signed-release/Artemis-QuickBar-v$name.apk"
 "$tools/apksigner" sign --ks "$scratch/keystore" --ks-key-alias "$QUICKBAR_KEY_ALIAS" \
   --ks-pass env:QUICKBAR_KEYSTORE_PASSWORD --key-pass env:QUICKBAR_KEY_PASSWORD \
   --v4-signing-enabled false --out "$apk" "$scratch/aligned.apk"

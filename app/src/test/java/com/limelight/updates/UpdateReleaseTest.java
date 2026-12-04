@@ -14,7 +14,7 @@ import static org.junit.Assert.assertNull;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33)
 public class UpdateReleaseTest {
-    private static final String TAG = "v12.2-quickbar.3";
+    private static final String TAG = "v12.2.4";
     private static final String DIGEST = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     private static JSONObject asset(int code) throws Exception {
@@ -47,6 +47,19 @@ public class UpdateReleaseTest {
     @Test
     public void rejectsSameOrOlderVersion() throws Exception {
         assertNull(UpdateRelease.parse(release(asset(316), asset(315)).toString(), 316));
+    }
+
+    @Test
+    public void versionedDownloadCoexistsWithAutomaticUpdateAlias() throws Exception {
+        String filename = "Artemis-QuickBar-" + TAG + ".apk";
+        JSONObject manual = asset(318).put("name", filename)
+                .put("browser_download_url", "https://github.com/" + UpdateRelease.REPOSITORY +
+                        "/releases/download/" + TAG + "/" + filename);
+        JSONObject legacy = asset(318);
+        UpdateRelease update = UpdateRelease.parse(release(manual, legacy).toString(), 317);
+        assertNotNull(update);
+        assertEquals(318, update.versionCode);
+        assertEquals(legacy.getString("browser_download_url"), update.downloadUrl);
     }
 
     @Test
