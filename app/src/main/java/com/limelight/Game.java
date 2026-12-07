@@ -310,6 +310,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean isQuickBarMoving = false;
     private boolean quickBarLongPressed = false;
     private float quickBarStartX, quickBarStartY;
+    private boolean quickBarListenersInstalled = false;
+    // Position as a fraction of the free space; negative until known
+    private float quickBarFractionX = -1, quickBarFractionY = -1;
+    private static final String QUICK_BAR_POSITION_X = "quick_bar_position_x";
+    private static final String QUICK_BAR_POSITION_Y = "quick_bar_position_y";
 
     // Queue for batching commitText payloads
     private static final int UTF8_CHUNK_SIZE = 512;
@@ -832,23 +837,61 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
 
-        overlayQuickBar.setVisibility(View.VISIBLE);
+        // Don't reveal the bar while overlays are hidden for PiP
+        overlayQuickBar.setVisibility(isHidingOverlays ? View.GONE : View.VISIBLE);
         overlayToggleButton.setVisibility(prefConfig.showOverlayZoomToggleButton ? View.VISIBLE : View.GONE);
+
+        // Switching monitors is pointless with a single host monitor
+        View switchMonitorButton = findViewById(R.id.overlaySwitchMonitorButton);
+        switchMonitorButton.setVisibility(getHostMonitorCount() > 1 ? View.VISIBLE : View.GONE);
 
         // Set initial appearance based on current state
         updateZoomButtonAppearance();
 
-        View parent = (View) overlayQuickBar.getParent();
-        parent.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) ->
-                placeQuickBar(overlayQuickBar.getX(), overlayQuickBar.getY()));
-        overlayQuickBar.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) ->
-                placeQuickBar(overlayQuickBar.getX(), overlayQuickBar.getY()));
+        // This runs again once the stream connects, so only install listeners once
+        if (quickBarListenersInstalled) {
+            return;
+        }
+        quickBarListenersInstalled = true;
 
-        setupQuickBarButton(overlayToggleButton, this::toggleZoomMode, null);
-        setupQuickBarButton(findViewById(R.id.overlaySwitchMonitorButton),
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        quickBarFractionX = prefs.getFloat(QUICK_BAR_POSITION_X, -1);
+        quickBarFractionY = prefs.getFloat(QUICK_BAR_POSITION_Y, -1);
+
+        View parent = (View) overlayQuickBar.getParent();
+        parent.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> restoreQuickBarPosition());
+        overlayQuickBar.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> restoreQuickBarPosition());
+
+        setupQuickBarButton(overlayToggleButton, this::toggleZoomMode, this::resetZoom);
+        setupQuickBarButton(switchMonitorButton,
                 this::switchToNextMonitor,
                 () -> gameMenuCallbacks.showMonitorMenu());
         setupQuickBarButton(findViewById(R.id.overlayToggleKeyboardButton), this::toggleKeyboard, null);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Hover hints for mouse users (e.g. DeX)
+            overlayToggleButton.setTooltipText(getString(R.string.quick_bar_zoom_hint));
+            switchMonitorButton.setTooltipText(getString(R.string.quick_bar_monitor_hint));
+            View keyboardButton = findViewById(R.id.overlayToggleKeyboardButton);
+            keyboardButton.setTooltipText(keyboardButton.getContentDescription());
+        }
+    }
+
+    // Keeps the bar at the same relative spot when the screen size changes
+    private void restoreQuickBarPosition() {
+        View parent = (View) overlayQuickBar.getParent();
+        float freeX = parent.getWidth() - overlayQuickBar.getWidth();
+        float freeY = parent.getHeight() - overlayQuickBar.getHeight();
+        if (freeX <= 0 || freeY <= 0) {
+            return;
+        }
+        if (quickBarFractionX < 0 || quickBarFractionY < 0) {
+            // Nothing saved yet: adopt the default position from the layout
+            placeQuickBar(overlayQuickBar.getX(), overlayQuickBar.getY());
+            return;
+        }
+        overlayQuickBar.setX(QuickBarMath.fromPositionFraction(quickBarFractionX, freeX));
+        overlayQuickBar.setY(QuickBarMath.fromPositionFraction(quickBarFractionY, freeY));
     }
 
     private void placeQuickBar(float x, float y) {
@@ -857,6 +900,29 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         float maxY = parent.getHeight() - overlayQuickBar.getHeight();
         overlayQuickBar.setX(Math.max(0, Math.min(x, maxX)));
         overlayQuickBar.setY(Math.max(0, Math.min(y, maxY)));
+        quickBarFractionX = QuickBarMath.toPositionFraction(overlayQuickBar.getX(), maxX);
+        quickBarFractionY = QuickBarMath.toPositionFraction(overlayQuickBar.getY(), maxY);
+    }
+
+    private void saveQuickBarPosition() {
+        if (quickBarFractionX < 0 || quickBarFractionY < 0) {
+            return;
+        }
+        PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putFloat(QUICK_BAR_POSITION_X, quickBarFractionX)
+                .putFloat(QUICK_BAR_POSITION_Y, quickBarFractionY)
+                .apply();
+    }
+
+    public boolean isZoomed() {
+        return panZoomHandler != null && panZoomHandler.isZoomed();
+    }
+
+    public void resetZoom() {
+        if (panZoomHandler != null) {
+            panZoomHandler.resetZoomAndPan();
+        }
+        Toast.makeText(this, getString(R.string.pan_zoom_reset), Toast.LENGTH_SHORT).show();
     }
 
     // Dragging any button of the quick bar moves the whole bar, while a tap or
@@ -909,11 +975,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     if (!isQuickBarMoving && !quickBarLongPressed) {
                         view.performClick();
                     }
+                    if (isQuickBarMoving) {
+                        saveQuickBarPosition();
+                    }
                     isQuickBarMoving = false;
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     view.setPressed(false);
                     view.removeCallbacks(longPressRunnable);
+                    if (isQuickBarMoving) {
+                        saveQuickBarPosition();
+                    }
                     isQuickBarMoving = false;
                     return true;
                 default:

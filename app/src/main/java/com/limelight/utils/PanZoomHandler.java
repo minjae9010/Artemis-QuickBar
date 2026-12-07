@@ -200,6 +200,22 @@ public class PanZoomHandler {
         streamView.setY(childY);
     }
 
+    // Returns to the unzoomed, fitted view
+    public void resetZoomAndPan() {
+        if (parent == null) {
+            parent = (View) streamView.getParent();
+        }
+        scaleFactor = 1.0f;
+        streamView.setScaleX(scaleFactor);
+        streamView.setScaleY(scaleFactor);
+        if (parent != null) {
+            constrainToBounds();
+        }
+        game.updatePipAutoEnter();
+    }
+
+    public boolean isZoomed() { return scaleFactor > 1.0f; }
+
     public float getScaleFactor() { return scaleFactor; }
     public float getChildX() { return childX; }
     public float getChildY() { return childY; }

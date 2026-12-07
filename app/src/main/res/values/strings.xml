@@ -61,6 +61,7 @@
     <string name="pair_fail">Pairing failed</string>
     <string name="pair_already_in_progress">Pairing already in progress</string>
     <string name="pair_passphrase_hint">Passphrase</string>
+    <string name="pair_pin_hint">PIN</string>
     <string name="pair_pin_length_msg">Pin must be 4 digits long</string>
     <string name="pair_passphrase_length_msg">Passphrase must be at least 4 characters long</string>
 
@@ -406,6 +407,10 @@
     <string name="pan_zoom_mode_enabled">Pan/Zoom Mode Enabled</string>
     <string name="pan_zoom_mode_disabled">Pan/Zoom Mode Disabled</string>
     <string name="toast_switching_monitor">Switching to monitor %1$d</string>
+    <string name="pan_zoom_reset">Zoom reset</string>
+    <string name="game_menu_reset_zoom">Reset Zoom</string>
+    <string name="quick_bar_zoom_hint">Pan/Zoom mode (long press to reset zoom)</string>
+    <string name="quick_bar_monitor_hint">Next monitor (long press to choose)</string>
 
     <string name="title_analog_scrolling">Use an analog stick to scroll</string>
     <string name="summary_analog_scrolling">Select an analog stick to scroll when in mouse emulation mode</string>
@@ -447,7 +452,7 @@
     <string name="title_show_overlay_zoom_toggle_button">Show overlay zoom toggle button</string>
     <string name="summary_show_overlay_zoom_toggle_button">Adds a button to the floating quick bar to toggle pan/zoom mode.</string>
     <string name="title_show_quick_bar">Show floating quick bar</string>
-    <string name="summary_show_quick_bar">Displays a draggable bar with buttons to switch monitors (long-press for the full list) and show the keyboard.</string>
+    <string name="summary_show_quick_bar">Displays a draggable bar with buttons to switch monitors (long-press for the full list) and show the keyboard. Its position is remembered. Long-press the pan/zoom button to reset the zoom.</string>
     <string name="title_pinch_to_zoom">Two-finger pinch to zoom</string>
     <string name="summary_pinch_to_zoom">In multi-touch mode, two fingers zoom and pan the stream instead of touching the PC. To scroll, hold one finger still and drag another.</string>
     <string name="title_virtual_trackpad_settings">Virtual Trackpad Settings</string>
@@ -686,7 +691,7 @@
     <string name="title_checkbox_remember_zoom_pan">Remember Zoom&amp;Pan</string>
     <string name="summary_checkbox_remember_zoom_pan">Save changes to zoom and pan position between sessions</string>
     <string name="title_seekbar_host_monitor_count">Host Monitor Count</string>
-    <string name="summary_seekbar_host_monitor_count">Number of monitors listed in the Switch Monitor menu. Monitors are numbered in the order the host enumerates them (see the Sunshine/Apollo log), which may differ from Windows display numbers.</string>
+    <string name="summary_seekbar_host_monitor_count">Number of monitors listed in the Switch Monitor menu. Monitors are numbered in the order the host enumerates them (see the Sunshine/Apollo log), which may differ from Windows display numbers. With 1 monitor, the quick bar hides its monitor button.</string>
     <string name="title_checkbox_enable_perf_overlay_bottom">Move overlay to bottom</string>
     <string name="summary_checkbox_enable_perf_overlay_bottom">Useful when Display in Top Center and Lite mode are enabled during non-native resolution streaming.</string>
     <string name="title_edit_profile">Edit Profile</string>

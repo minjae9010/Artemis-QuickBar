@@ -2,6 +2,7 @@ package com.limelight;
 
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -13,6 +14,8 @@ import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+
+import static org.junit.Assert.assertEquals;
 
 @Config(sdk = {33})
 @RunWith(RobolectricTestRunner.class)
@@ -36,6 +39,21 @@ public class LayoutInflationTest {
                 LayoutInflater.from(context).inflate(layoutId, dummyRoot, true);
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "land")
+    public void landscapeComputerListButtonsHaveAccessibleLabels() {
+        Context base = ApplicationProvider.getApplicationContext();
+        Context context = new androidx.appcompat.view.ContextThemeWrapper(base, R.style.AppTheme);
+        View root = LayoutInflater.from(context).inflate(R.layout.activity_pc_view, null);
+
+        assertEquals(context.getString(R.string.settings_screen_title),
+                root.findViewById(R.id.settingsButton).getContentDescription().toString());
+        assertEquals(context.getString(R.string.help),
+                root.findViewById(R.id.helpButton).getContentDescription().toString());
+        assertEquals(context.getString(R.string.title_add_pc),
+                root.findViewById(R.id.manuallyAddPc).getContentDescription().toString());
     }
 
     private static int[] getAllLayoutResourceIds() throws IllegalAccessException {

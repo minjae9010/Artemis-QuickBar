@@ -46,13 +46,17 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.provider.Settings;
 import android.text.InputFilter;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.ContextMenu;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.View.OnClickListener;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.AdapterView.OnItemClickListener;
@@ -185,6 +189,13 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                 startActivity(new Intent(PcView.this, ProfilesActivity.class));
             }
         });
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Show the button names on mouse hover or long press
+            settingsButton.setTooltipText(settingsButton.getContentDescription());
+            addComputerButton.setTooltipText(addComputerButton.getContentDescription());
+            helpButton.setTooltipText(helpButton.getContentDescription());
+        }
 
         // Amazon review didn't like the help button because the wiki was not entirely
         // navigable via the Fire TV remote (though the relevant parts were). Let's hide
@@ -588,16 +599,35 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(50, 40, 50, 40);
+        float density = getResources().getDisplayMetrics().density;
+        layout.setPadding((int) (20 * density), (int) (12 * density), (int) (20 * density), 0);
 
         final EditText otpInput = new EditText(context);
-        otpInput.setHint("PIN");
+        otpInput.setHint(R.string.pair_pin_hint);
         otpInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         otpInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4) });
+        otpInput.setImeOptions(EditorInfo.IME_ACTION_NEXT);
 
         final EditText passphraseInput = new EditText(context);
         passphraseInput.setHint(getString(R.string.pair_passphrase_hint));
         passphraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passphraseInput.setImeOptions(EditorInfo.IME_ACTION_DONE);
+
+        // Move on to the passphrase as soon as the 4-digit PIN is complete
+        otpInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (s.length() == 4 && otpInput.hasFocus()) {
+                    passphraseInput.requestFocus();
+                }
+            }
+        });
 
         layout.addView(otpInput);
         layout.addView(passphraseInput);
@@ -610,7 +640,20 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         dialogBuilder.setNegativeButton(getString(R.string.cancel), (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = dialogBuilder.create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
         dialog.show();
+        otpInput.requestFocus();
+
+        // Pressing Done on the keyboard submits like the Proceed button
+        passphraseInput.setOnEditorActionListener((textView, actionId, keyEvent) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                return true;
+            }
+            return false;
+        });
 
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String pin = otpInput.getText().toString();

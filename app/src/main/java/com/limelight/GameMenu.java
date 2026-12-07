@@ -113,13 +113,11 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         final ArrayAdapter<String> actions = new ArrayAdapter<>(themedContext, android.R.layout.simple_list_item_1);
 
+        // Items are added in option order, so the position identifies the option even when
+        // two entries share a label (e.g. identically named custom shortcuts)
         builder.setAdapter(actions, (dialog, which) -> {
-            String label = actions.getItem(which);
-            for (MenuOption option : options) {
-                if (label != null && label.equals(option.label)) {
-                    run(option);
-                    break;
-                }
+            if (which >= 0 && which < options.length) {
+                run(options[which]);
             }
         });
 
@@ -345,8 +343,15 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(game.isZoomModeEnabled() ? R.string.game_menu_disable_zoom_mode : R.string.game_menu_enable_zoom_mode), true,
                 game::toggleZoomMode));
 
-        options.add(new MenuOption(getString(R.string.game_menu_switch_monitor),
-                this::showMonitorMenu));
+        if (game.isZoomed()) {
+            options.add(new MenuOption(getString(R.string.game_menu_reset_zoom), true,
+                    game::resetZoom));
+        }
+
+        if (game.getHostMonitorCount() > 1) {
+            options.add(new MenuOption(getString(R.string.game_menu_switch_monitor),
+                    this::showMonitorMenu));
+        }
 
         if (dialogScreenContext == game) {
             options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true,

@@ -27,7 +27,7 @@
     <string name="summary_onscreen_keyboard_width">가상 전체 키보드의 너비를 조절합니다.</string>
     <string name="summary_quit_dialog">켜면 스트리밍 화면에서 기기의 뒤로 버튼을 눌렀을 때 관련 옵션이 표시됩니다.\n소프트 키보드, 성능 정보, 터치 모드 전환, 특수 키 보내기</string>
     <string name="summary_reset_keyboard_layout">특수 키 레이아웃을 초기화하고 기본 레이아웃 프로필을 선택합니다.</string>
-    <string name="summary_seekbar_host_monitor_count">모니터 전환 메뉴에 표시할 모니터 수입니다. 번호는 호스트가 열거한 순서이며 Windows 디스플레이 번호와 다를 수 있습니다.</string>
+    <string name="summary_seekbar_host_monitor_count">모니터 전환 메뉴에 표시할 모니터 수입니다. 번호는 호스트가 열거한 순서이며 Windows 디스플레이 번호와 다를 수 있습니다. 1로 설정하면 퀵바의 모니터 버튼이 숨겨집니다.</string>
     <string name="summary_share_performance_logs">친구나 커뮤니티와 성능 데이터를 공유합니다.</string>
     <string name="summary_smart_clipboard_sync">스트림 시작 또는 재개 시 클립보드를 서버로 보내고 포커스를 잃으면 서버 클립보드를 가져옵니다(Apollo 필요).</string>
     <string name="summary_smart_clipboard_sync_toast">클립보드 동기화 결과를 알림으로 표시합니다.</string>
@@ -190,6 +190,7 @@
     <string name="pair_otp_pairing_msg">페어링 중입니다. 잠시 기다려 주세요…</string>
     <string name="pair_otp_pairing_help">OTP 페어링은 Apollo에서만 사용할 수 있습니다. 다른 호스트 소프트웨어에서는 웹 UI에 PIN을 직접 입력하세요.</string>
     <string name="pair_passphrase_hint">암호 문구</string>
+    <string name="pair_pin_hint">PIN</string>
     <string name="pair_pin_length_msg">PIN은 숫자 4자리여야 합니다</string>
     <string name="pair_passphrase_length_msg">암호 문구는 4자 이상이어야 합니다</string>
     <string name="email_prefix_message">커뮤니티 지원을 위해 이 이메일을 그대로 artemistics.logs@gmail.com으로 보내 주세요.\n공유 성능 데이터는 다음 주소의 데이터 모음을 개선하는 데 도움이 됩니다.\nhttps://tinyurl.com/artemis-performance\n\n</string>
@@ -245,6 +246,10 @@
     <string name="pan_zoom_mode_enabled">이동/확대 모드 켜짐</string>
     <string name="pan_zoom_mode_disabled">이동/확대 모드 꺼짐</string>
     <string name="toast_switching_monitor">모니터 %1$d(으)로 전환 중</string>
+    <string name="pan_zoom_reset">확대/축소 초기화됨</string>
+    <string name="game_menu_reset_zoom">확대/축소 초기화</string>
+    <string name="quick_bar_zoom_hint">이동/확대 모드 (길게 눌러 확대/축소 초기화)</string>
+    <string name="quick_bar_monitor_hint">다음 모니터 (길게 눌러 선택)</string>
     <string name="title_software_update">소프트웨어 업데이트</string>
     <string name="summary_software_update">ClassicOldSong의 Artemis Nior 버전입니다. 최신 버전은 GitHub 릴리스에서 확인하세요.</string>
     <string name="title_follow_update">업데이트 구독</string>
@@ -337,7 +342,7 @@
     <string name="summary_seekbar_metered_bitrate">높은 비트레이트는 데이터를 더 많이 사용합니다. 낮추면 종량제 네트워크에서 더 부드럽게 스트리밍할 수 있습니다. 0으로 설정하면 위 비트레이트 설정의 ¼을 사용합니다.</string>
     <string name="summary_show_guide_button">화면에 Guide 버튼을 표시합니다.</string>
     <string name="summary_show_overlay_zoom_toggle_button">플로팅 빠른 바에 이동/확대 모드를 전환하는 버튼을 추가합니다.</string>
-    <string name="summary_show_quick_bar">모니터 전환 및 키보드 표시 버튼이 있는 이동식 바를 표시합니다.</string>
+    <string name="summary_show_quick_bar">모니터 전환(길게 누르면 전체 목록) 및 키보드 표시 버튼이 있는 이동식 바를 표시합니다. 옮긴 위치는 기억됩니다. 이동/확대 버튼을 길게 누르면 확대/축소가 초기화됩니다.</string>
     <string name="summary_show_virtual_key">터치스크린에 가상 특수 키를 표시합니다. 키 투명도는 가상 게임패드와 공유됩니다.</string>
     <string name="summary_special_key_help">사용자 지정 특수 키 설정 방법</string>
     <string name="summary_touch_sensitivity">켜면 터치 감도를 직접 조절할 수 있습니다.</string>
