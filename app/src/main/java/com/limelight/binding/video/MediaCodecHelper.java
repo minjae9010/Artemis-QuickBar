@@ -26,7 +26,7 @@ import com.limelight.LimeLog;
 import com.limelight.preferences.PreferenceConfiguration;
 
 public class MediaCodecHelper {
-    
+
     private static final List<String> preferredDecoders;
 
     private static final List<String> blacklistedDecoderPrefixes;
@@ -40,6 +40,9 @@ public class MediaCodecHelper {
     private static final List<String> refFrameInvalidationHevcPrefixes;
     private static final List<String> useFourSlicesPrefixes;
     private static final List<String> qualcommDecoderPrefixes;
+    private static final List<String> tegraDecoderPrefixes;
+
+    private static final List<String> mtkDecoderPrefixes;
     private static final List<String> kirinDecoderPrefixes;
     private static final List<String> exynosDecoderPrefixes;
     private static final List<String> amlogicDecoderPrefixes;
@@ -83,7 +86,7 @@ public class MediaCodecHelper {
     static {
         preferredDecoders = new LinkedList<>();
     }
-    
+
     static {
         blacklistedDecoderPrefixes = new LinkedList<>();
 
@@ -107,7 +110,7 @@ public class MediaCodecHelper {
         blacklistedDecoderPrefixes.add("OMX.qcom.video.decoder.hevcswvdec");
         blacklistedDecoderPrefixes.add("OMX.SEC.hevc.sw.dec");
     }
-    
+
     static {
         // If a decoder qualifies for reference frame invalidation,
         // these entries will be ignored for those decoders.
@@ -228,6 +231,21 @@ public class MediaCodecHelper {
 
         qualcommDecoderPrefixes.add("omx.qcom");
         qualcommDecoderPrefixes.add("c2.qti");
+        qualcommDecoderPrefixes.add("c2.qcom");
+    }
+
+    static {
+        tegraDecoderPrefixes = new LinkedList<>();
+
+        tegraDecoderPrefixes.add("omx.nvidia");
+        tegraDecoderPrefixes.add("c2.nvidia");
+    }
+
+    static {
+        mtkDecoderPrefixes = new LinkedList<>();
+
+        mtkDecoderPrefixes.add("omx.mtk");
+        mtkDecoderPrefixes.add("c2.mtk");
     }
 
     static {
@@ -249,6 +267,10 @@ public class MediaCodecHelper {
 
         amlogicDecoderPrefixes.add("omx.amlogic");
         amlogicDecoderPrefixes.add("c2.amlogic"); // Unconfirmed
+    }
+
+    public static boolean isNvidiaDecoder(String decoderName) {
+        return isDecoderInList(tegraDecoderPrefixes, decoderName);
     }
 
     private static boolean isPowerVR(String glRenderer) {
@@ -372,6 +394,12 @@ public class MediaCodecHelper {
                 refFrameInvalidationHevcPrefixes.add("omx.qcom");
                 refFrameInvalidationAvcPrefixes.add("c2.qti");
                 refFrameInvalidationHevcPrefixes.add("c2.qti");
+
+                refFrameInvalidationAvcPrefixes.add("c2.mtk");
+                refFrameInvalidationHevcPrefixes.add("c2.mtk");
+                refFrameInvalidationAvcPrefixes.add("omx.mtk");
+                refFrameInvalidationHevcPrefixes.add("omx.mtk");
+                refFrameInvalidationHevcPrefixes.add("c2.qcom");
             }
 
             // Qualcomm's early HEVC decoders break hard on our HEVC stream. The best check to
@@ -428,7 +456,7 @@ public class MediaCodecHelper {
                 }
             }
         }
-        
+
         return false;
     }
 
@@ -482,14 +510,16 @@ public class MediaCodecHelper {
         // some Qualcomm platforms. We could also set KEY_PRIORITY to 0 (realtime)
         // but that will actually result in the decoder crashing if it can't satisfy
         // our (ludicrous) operating rate requirement. This seems to cause reliable
-        // crashes on the Xiaomi Mi 10 lite 5G and Redmi K30i 5G on Android 10, so
-        // we'll disable it on Snapdragon 765G and all non-Qualcomm devices to be safe.
+        // crashes on some Snapdragon 765G devices, so exclude those.
         //
         // NB: Even on Android 10, this optimization still provides significant
         // performance gains on Pixel 2.
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                isDecoderInList(qualcommDecoderPrefixes, decoderName) &&
-                !isAdreno620;
+                (
+                        isDecoderInList(qualcommDecoderPrefixes, decoderName)
+                                || isDecoderInList(refFrameInvalidationHevcPrefixes, decoderName) ||
+                                isDecoderInList(refFrameInvalidationAvcPrefixes,  decoderName)
+                ) && !isAdreno620;
     }
 
     public static boolean setDecoderLowLatencyOptions(MediaFormat videoFormat, MediaCodecInfo decoderInfo, boolean ultraLowLatency, int tryNumber) {
@@ -498,6 +528,14 @@ public class MediaCodecHelper {
 
         boolean setNewOption = false;
 
+        // NVIDIA Tegra extra low-latency toggles
+        if (tryNumber < 3 && isNvidiaDecoder(decoderInfo.getName())) {
+            videoFormat.setInteger("media.low-latency.enable", 1);
+            videoFormat.setInteger("vendor.low-latency.enable", 1);
+            videoFormat.setInteger("disable-output-reorder", 1);
+            videoFormat.setInteger("vendor.nvidia.disable-output-reorder", 1);
+            setNewOption = true;
+        }
         if (tryNumber < 1) {
             // Official Android 11+ low latency option (KEY_LOW_LATENCY).
             videoFormat.setInteger("low-latency", 1);
@@ -559,13 +597,21 @@ public class MediaCodecHelper {
                 //
                 // We will first try both, then try vendor.qti-ext-dec-low-latency.enable alone if that fails
                 if (tryNumber < 4) {
-                    videoFormat.setInteger("vendor.qti-ext-dec-picture-order.enable", 1);
+                    // Adjust picture-order flag: 0 for OMX.qcom (disable reordering), 1 for C2.*
+                    boolean isOmxQcom = decoderInfo.getName() != null &&
+                            decoderInfo.getName().toLowerCase(java.util.Locale.US).startsWith("omx.qcom");
+                    videoFormat.setInteger("vendor.qti-ext-dec-picture-order.enable", isOmxQcom ? 0 : 1);
+                    if (tryNumber == 0 && ultraLowLatency) {
+                        videoFormat.setInteger("vendor.qti-ext-dec-frame-drop.enable", 1);
+                        if (isOmxQcom) {
+                            videoFormat.setInteger("vendor.qti-ext-dec-dpb-output-delay.enable", 0);
+                        }
+                    }
                     setNewOption = true;
                 }
                 if (tryNumber < 5) {
                     videoFormat.setInteger("vendor.qti-ext-dec-low-latency.enable", 1);
 
-                    //ALONSOJR1980 - CONFIRMED WORKING: Snapdragon Elite, SD8 gen 3, SD8 gen 2
                     //latency-wise, software fencing is the most important flag for latest Snapdragons
                     videoFormat.setInteger("vendor.qti-ext-output-sw-fence-enable.value", 1); //Snapdragon 8 gen 2
                     videoFormat.setInteger("vendor.qti-ext-output-fence.enable", 1); // Snapdragon 8s Gen 3 and Elite
@@ -575,6 +621,43 @@ public class MediaCodecHelper {
                     setNewOption = true;
                 }
             }
+            else if (isDecoderInList(mtkDecoderPrefixes, decoderInfo.getName())) {
+                if (tryNumber < 4) {
+                    // Boost/DVFS: moderate profile
+                    videoFormat.setInteger("vdec-lowlatency", 1);
+                    videoFormat.setInteger("vendor.mtk.vdec.cpu.boost.mode", 1);
+                    videoFormat.setInteger("vendor.mtk.vdec.cpu.boost.mode.value", 1);
+                    videoFormat.setInteger("vendor.mtk.vdec.dvfs.mode", 1);
+                    videoFormat.setInteger("vendor.mtk.vdec.dvfs.level", 1);
+
+                    // Pipeline / code path
+                    videoFormat.setInteger("vendor.mtk.vdec.low-latency.mode", 1);    // Enable low-latency path
+                    videoFormat.setInteger("vendor.mtk.vdec.ultra-low-latency", 0);   // ULL off for stability
+                    videoFormat.setInteger("vendor.mtk.vdec.disable-idle", 1);        // Prevent clock downscaling
+                    videoFormat.setInteger("vendor.mtk.vdec.preload.frame.count", 1); // Light prebuffering
+
+                    // Queue / timeouts (moderate)
+                    videoFormat.setInteger("vendor.mtk.vdec.buffer.fetch.timeout.ms", 4);
+                    videoFormat.setInteger("vendor.mtk.vdec.bq.guard.interval.time", 4);
+                    videoFormat.setInteger("vendor.mtk.vdec.input.max.queue.depth", 3);
+                    videoFormat.setInteger("vendor.mtk.vdec.output.max.queue.depth", 3);
+
+                    // Pacing: controlled by the app
+                    videoFormat.setInteger("vendor.mtk.vdec.vsync.adjust.enable", 0);
+
+                    // Skip/drop: only NVOP
+                    videoFormat.setInteger("vendor.mtk.vdec.nvop.skip", 1);
+                    videoFormat.setInteger("vendor.mtk.vdec.skip.mode", 0);
+                    videoFormat.setInteger("vendor.mtk.vdec.drop.nonref.frame", 0);
+                    videoFormat.setInteger("vendor.mtk.vdec.frame-drop.policy", 0);
+
+                    // Standard Android hints
+                    videoFormat.setInteger(MediaFormat.KEY_OPERATING_RATE, (int) Short.MAX_VALUE);
+                    videoFormat.setInteger(MediaFormat.KEY_PRIORITY, 0);
+                    setNewOption = true;
+                }
+            }
+
             else if (isDecoderInList(kirinDecoderPrefixes, decoderInfo.getName())) {
                 if (tryNumber < 4) {
                     // Kirin low latency options
@@ -649,7 +732,7 @@ public class MediaCodecHelper {
     public static boolean decoderCanDirectSubmit(String decoderName) {
         return isDecoderInList(directSubmitPrefixes, decoderName) && !isExynos4Device();
     }
-    
+
     public static boolean decoderNeedsSpsBitstreamRestrictions(String decoderName) {
         return isDecoderInList(spsFixupBitstreamFixupDecoderPrefixes, decoderName);
     }
@@ -773,8 +856,7 @@ public class MediaCodecHelper {
             return false;
         }
 
-        // TODO: Test some AV1 decoders
-        return false;
+        return true;
     }
 
     @SuppressWarnings("deprecation")
@@ -787,7 +869,7 @@ public class MediaCodecHelper {
 
         return infoList;
     }
-    
+
     @SuppressWarnings("RedundantThrows")
     public static String dumpDecoders() throws Exception {
         String str = "";
@@ -796,12 +878,12 @@ public class MediaCodecHelper {
             if (codecInfo.isEncoder()) {
                 continue;
             }
-            
+
             str += "Decoder: "+codecInfo.getName()+"\n";
             for (String type : codecInfo.getSupportedTypes()) {
                 str += "\t"+type+"\n";
                 CodecCapabilities caps = codecInfo.getCapabilitiesForType(type);
-                
+
                 for (CodecProfileLevel profile : caps.profileLevels) {
                     str += "\t\t"+profile.profile+" "+profile.level+"\n";
                 }
@@ -809,7 +891,7 @@ public class MediaCodecHelper {
         }
         return str;
     }
-    
+
     private static MediaCodecInfo findPreferredDecoder() {
         // This is a different algorithm than the other findXXXDecoder functions,
         // because we want to evaluate the decoders in our list's order
@@ -818,14 +900,14 @@ public class MediaCodecHelper {
         if (!initialized) {
             throw new IllegalStateException("MediaCodecHelper must be initialized before use");
         }
-        
+
         for (String preferredDecoder : preferredDecoders) {
             for (MediaCodecInfo codecInfo : getMediaCodecList()) {
                 // Skip encoders
                 if (codecInfo.isEncoder()) {
                     continue;
                 }
-                
+
                 // Check for preferred decoders
                 if (preferredDecoder.equalsIgnoreCase(codecInfo.getName())) {
                     LimeLog.info("Preferred decoder choice is "+codecInfo.getName());
@@ -833,7 +915,7 @@ public class MediaCodecHelper {
                 }
             }
         }
-        
+
         return null;
     }
 
@@ -854,7 +936,7 @@ public class MediaCodecHelper {
 
         return false;
     }
-    
+
     public static MediaCodecInfo findFirstDecoder(String mimeType) {
         for (MediaCodecInfo codecInfo : getMediaCodecList()) {
             // Skip encoders
@@ -868,7 +950,7 @@ public class MediaCodecHelper {
                     continue;
                 }
             }
-            
+
             // Find a decoder that supports the specified video format
             for (String mime : codecInfo.getSupportedTypes()) {
                 if (mime.equalsIgnoreCase(mimeType)) {
@@ -882,17 +964,17 @@ public class MediaCodecHelper {
                 }
             }
         }
-        
+
         return null;
     }
-    
+
     public static MediaCodecInfo findProbableSafeDecoder(String mimeType, int requiredProfile) {
         // First look for a preferred decoder by name
         MediaCodecInfo info = findPreferredDecoder();
         if (info != null) {
             return info;
         }
-        
+
         // Now look for decoders we know are safe
         try {
             // If this function completes, it will determine if the decoder is safe
@@ -965,10 +1047,10 @@ public class MediaCodecHelper {
                 }
             }
         }
-        
+
         return null;
     }
-    
+
     public static String readCpuinfo() throws Exception {
         StringBuilder cpuInfo = new StringBuilder();
         try (final BufferedReader br = new BufferedReader(new FileReader(new File("/proc/cpuinfo")))) {
@@ -982,22 +1064,22 @@ public class MediaCodecHelper {
             return cpuInfo.toString();
         }
     }
-    
+
     private static boolean stringContainsIgnoreCase(String string, String substring) {
         return string.toLowerCase(Locale.ENGLISH).contains(substring.toLowerCase(Locale.ENGLISH));
     }
-    
+
     public static boolean isExynos4Device() {
         try {
-            // Try reading CPU info too look for 
+            // Try reading CPU info too look for
             String cpuInfo = readCpuinfo();
-            
-            // SMDK4xxx is Exynos 4 
+
+            // SMDK4xxx is Exynos 4
             if (stringContainsIgnoreCase(cpuInfo, "SMDK4")) {
                 LimeLog.info("Found SMDK4 in /proc/cpuinfo");
                 return true;
             }
-            
+
             // If we see "Exynos 4" also we'll count it
             if (stringContainsIgnoreCase(cpuInfo, "Exynos 4")) {
                 LimeLog.info("Found Exynos 4 in /proc/cpuinfo");
@@ -1006,7 +1088,7 @@ public class MediaCodecHelper {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        
+
         try {
             File systemDir = new File("/sys/devices/system");
             File[] files = systemDir.listFiles();
@@ -1021,7 +1103,7 @@ public class MediaCodecHelper {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        
+
         return false;
     }
 }

@@ -6,4 +6,6 @@
 
 void AqSendApolloServerCommand(uint8_t commandId);
 
+void AqSendKeepAlive(void);
+
 #endif

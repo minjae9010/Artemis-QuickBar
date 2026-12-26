@@ -14,4 +14,11 @@ Quick bar, monitor selection, two-finger gestures and zoomed input mapping
 adapted from Moonlit Artemis by 4had45 (4had).
 https://github.com/4had45/moonlit-artemis (v20.2.6-moonlit.1, feature commit 8b1f8a10)
 
+Artemis development updates including side-by-side rendering by Janyger
+and contributors, adapted for QuickBar with the bundled MiDaS v2 w8a8 model.
+https://github.com/ClassicOldSong/moonlight-android (c5cf27f4, model bb472d64)
+https://github.com/ClassicOldSong/moonlight-common-c (c9994368, optional keepalive)
+https://github.com/isl-org/MiDaS
+https://github.com/google-ai-edge/LiteRT (1.4.0)
+
 Artemis QuickBar is an independent fork.

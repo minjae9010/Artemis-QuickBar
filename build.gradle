@@ -25,6 +25,7 @@ allprojects {
                 includeGroupAndSubgroups('com.android')
                 includeGroupAndSubgroups('androidx')
                 includeGroup('com.google.android.material')
+                includeGroup('com.google.ai.edge.litert')
                 includeGroup('com.google.testing.platform')
             }
         }

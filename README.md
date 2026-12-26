@@ -17,6 +17,14 @@ The release app checks GitHub at most once per day when you open the computer li
 - With **Two-finger pinch to zoom** enabled in multi-touch mode, pinch or move two fingers to zoom and pan. Hold one finger still for about 300 ms before placing the second finger to scroll instead. Disable the setting to pass two-finger gestures to the host.
 - The quick bar may be hidden in Settings. The existing dedicated pan/zoom toggle remains optional.
 
+## Display and stereo modes
+
+For a complete remote desktop, use **Fit** and hold the zoom button to reset panning. **Fill** crops the edges when aspect ratios differ. Full screen hides Android system bars by default.
+
+**Render Mode** defaults to 2D. On an OpenGL ES 3.0 device with a side-by-side display, select **AI SBS 3D** or **AI SBS 3D Movie** and reconnect. Set the stream resolution for one eye. Movie mode waits up to 100 ms per frame for a matching depth map. Live mode uses the latest available map. Both modes use SDR and disable picture-in-picture for that session. Adjust depth, convergence and eye balance in video settings. If initialization fails, the client returns to 2D.
+
+The **Performance Monitor** category includes overlay and logging controls. Low-latency frame processing and tight vsync are optional and select balanced pacing. The packet-loss workaround sends additional control traffic and defaults to off.
+
 ## Local debug build
 
 Use JDK 21, Android SDK Platform 37.0, NDK 29.0.14206865 and the included Gradle 9.7.1 wrapper. Set `ANDROID_HOME` or set `sdk.dir` in your local `local.properties`. Build-Tools 36.0.0 is the AGP default.
@@ -60,7 +68,7 @@ Artemis QuickBar is hosted as a standalone repository, so GitHub does not show a
 | [Artemis by ClassicOldSong](https://github.com/ClassicOldSong/moonlight-android) | [v20.2.6](https://github.com/ClassicOldSong/moonlight-android/releases/tag/v20.2.6) (`4de0227`) | Artemis input features and Apollo integrations |
 | [Moonlit Artemis by 4had45](https://github.com/4had45/moonlit-artemis) | [v20.2.6-moonlit.1](https://github.com/4had45/moonlit-artemis/releases/tag/v20.2.6-moonlit.1), feature commit [`8b1f8a10`](https://github.com/4had45/moonlit-artemis/commit/8b1f8a109a85db1528a770d350dcd66935bda72b) | Quick bar, monitor switching, two-finger gestures, and pointer mapping when zoomed in |
 
-The integration uses the upstream release tags, with Artemis v20.2.6 as the merge base for the Moonlit release. The two best common ancestors of Moonlight v12.2 and Artemis v20.2.6 are `27ded2ad` and `f10085f5`. Artemis's development branch and Moonlit's release signing and package changes are excluded. The native core and recursive submodules are pinned to the versions used by Moonlight v12.2, with a separate Apollo server-command adapter derived from the Artemis core.
+The integration uses the upstream release tags, with Artemis v20.2.6 as the merge base for the Moonlit release. The two best common ancestors of Moonlight v12.2 and Artemis v20.2.6 are `27ded2ad` and `f10085f5`. The [Artemis development branch at c5cf27f4](https://github.com/ClassicOldSong/moonlight-android/commit/c5cf27f4dc822db0e863c4691e7a70c74bea977a) adds Janyger’s MiDaS stereo conversion, decoder options and input improvements. QuickBar retains its settings search, package, signing and universal APK. The native core and recursive submodules are pinned to the versions used by Moonlight v12.2, with a separate Apollo server-command adapter derived from the Artemis core.
 
 ## License
 

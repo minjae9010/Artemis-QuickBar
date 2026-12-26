@@ -171,6 +171,22 @@ public class ProfilesManager {
         return active == null ? "" : active.getName();
     }
 
+    public void rememberMouseMode(Context context, int mode) {
+        SettingsProfile active = getActive();
+        String value = String.valueOf(mode);
+        if (active == null) {
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                    .edit().putString("mouse_mode_list", value).apply();
+        } else {
+            Map<String, Object> options = new LinkedHashMap<>();
+            if (active.getOptions() != null) options.putAll(active.getOptions());
+            options.put("mouse_mode_list", value);
+            active.setOptions(options);
+            active.setModifiedUtc(System.currentTimeMillis());
+            update(active);
+        }
+    }
+
     public void addListener(ProfileChangeListener listener) {
         listeners.add(listener);
     }

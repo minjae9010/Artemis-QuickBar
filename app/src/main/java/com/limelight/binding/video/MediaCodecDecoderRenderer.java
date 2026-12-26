@@ -16,6 +16,7 @@ import org.jcodec.codecs.h264.io.model.VUIParameters;
 import com.limelight.BuildConfig;
 import com.limelight.LimeLog;
 import com.limelight.R;
+import com.limelight.utils.Stereo3DRenderer;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -967,7 +968,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // Don't render unless a new frame is due. This prevents microstutter when streaming
         // at a frame rate that doesn't match the display (such as 60 FPS on 120 Hz).
         long actualFrameTimeDeltaNs = frameTimeNanos - lastRenderedFrameTimeNanos;
-        long expectedFrameTimeDeltaNs = 800000000 / refreshRate; // within 80% of the next frame
+        long expectedFrameTimeDeltaNs = 800_000_000L / refreshRate;
+        if (prefs.forceTightThresholds) {
+            float displayHz = activity.getWindowManager().getDefaultDisplay().getRefreshRate();
+            expectedFrameTimeDeltaNs = (long) (950_000_000L / Math.max(refreshRate, displayHz));
+        }
         if (actualFrameTimeDeltaNs >= expectedFrameTimeDeltaNs) {
             // Render up to one frame when in frame pacing mode.
             //
@@ -1031,7 +1036,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 while (!stopping) {
                     try {
                         // Try to output a frame
-                        int outIndex = videoDecoder.dequeueOutputBuffer(info, 50000);
+                        int outIndex = videoDecoder.dequeueOutputBuffer(info, prefs.preferLowerDelays ? 500 : 50000);
                         if (outIndex >= 0) {
                             long presentationTimeUs = info.presentationTimeUs;
                             int lastIndex = outIndex;
@@ -1073,14 +1078,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 // NB: We have to do this on the producer side because the consumer may not
                                 // run for a while (if there is a huge mismatch between stream FPS and display
                                 // refresh rate).
-                                if (outputBufferQueue.size() == OUTPUT_BUFFER_QUEUE_LIMIT) {
-                                    try {
-                                        videoDecoder.releaseOutputBuffer(outputBufferQueue.take(), false);
-                                    } catch (InterruptedException e) {
-                                        // We're shutting down, so we can just drop this buffer on the floor
-                                        // and it will be reclaimed when the codec is released.
-                                        return;
-                                    }
+                                int limit = prefs.preferLowerDelays ? 1 : OUTPUT_BUFFER_QUEUE_LIMIT;
+                                if (outputBufferQueue.size() >= limit) {
+                                    // Choreographer may have consumed it since size() was sampled.
+                                    Integer stale = outputBufferQueue.poll();
+                                    if (stale != null) videoDecoder.releaseOutputBuffer(stale, false);
                                 }
 
                                 // Add this buffer
@@ -1459,6 +1461,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 (float)lastTwo.totalHostProcessingLatency / 10 / lastTwo.framesWithHostProcessingLatency)).append('\n');
                     }
                     sb.append(context.getString(R.string.perf_overlay_dectime, decodeTimeMs));
+                }
+                if (prefs.renderMode != 0 && Stereo3DRenderer.isActive) {
+                    sb.append(prefs.enablePerfOverlayLite ? " " : "\n")
+                            .append(context.getString(R.string.perf_overlay_drawn_fps)).append(Math.round(Stereo3DRenderer.fps))
+                            .append(" ").append(context.getString(R.string.perf_overlay_ai_fps)).append(Math.round(Stereo3DRenderer.threeDFps))
+                            .append(" ").append(context.getString(R.string.perf_overlay_ai_delegate)).append(Stereo3DRenderer.renderer)
+                            .append(" ").append(context.getString(R.string.perf_overlay_drawdelay, Stereo3DRenderer.drawDelay));
                 }
                 String fullLog = sb.toString();
                 if(prefs.enablePerfOverlay) {

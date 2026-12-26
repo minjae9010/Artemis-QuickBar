@@ -6,7 +6,7 @@ import android.content.Context;
 import android.text.ClipboardManager;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
-import android.view.SurfaceView;
+import android.widget.FrameLayout;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -15,7 +15,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.limelight.utils.ExternalDisplayControlActivity;
 
-public class StreamView extends SurfaceView {
+public class StreamView extends FrameLayout {
     private double desiredAspectRatio;
     private InputCallbacks inputCallbacks;
     private boolean fillDisplay = false;
@@ -100,7 +100,8 @@ public class StreamView extends SurfaceView {
         } else {
             heightSize = (int) Math.round(widthSize / desiredAspectRatio);
         }
-        setMeasuredDimension(widthSize, heightSize);
+        super.onMeasure(MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(heightSize, MeasureSpec.EXACTLY));
     }
 
     @Override

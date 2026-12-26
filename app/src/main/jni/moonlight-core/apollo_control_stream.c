@@ -18,3 +18,12 @@ void AqSendApolloServerCommand(uint8_t commandId) {
     sendMessageAndForget(packetType, sizeof(payload), payload, serverControlChannel,
                          ENET_PACKET_FLAG_RELIABLE, false);
 }
+
+// Match the optional keepalive in the Artemis c9994368 control stream.
+void AqSendKeepAlive(void) {
+    if (!IS_SUNSHINE() || !encryptedControlStream || peer == NULL || stopping) {
+        return;
+    }
+    const uint8_t payload[] = {0xaa, 0x55, 0xaa, 0x55};
+    sendMessageAndForget(0, sizeof(payload), payload, 0x08, ENET_PACKET_FLAG_RELIABLE, false);
+}

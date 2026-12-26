@@ -63,6 +63,19 @@ public class ProfilesOverlayTest {
     }
 
     @Test
+    public void rememberedMouseModeStaysInTheActiveProfile() {
+        ProfilesManager manager = ProfilesManager.getInstance();
+        manager.rememberMouseMode(context, 1);
+        SettingsProfile profile = new SettingsProfile(UUID.randomUUID(), "Desktop", 0, 0, new HashMap<>());
+        manager.add(profile);
+        manager.setActive(profile.getUuid());
+        manager.rememberMouseMode(context, 3);
+        assertEquals("3", manager.getOverlayingSharedPreferences(context).getString("mouse_mode_list", null));
+        manager.setActive(null);
+        assertEquals("1", manager.getOverlayingSharedPreferences(context).getString("mouse_mode_list", null));
+    }
+
+    @Test
     public void overlayPersistsAcrossSessions() {
         Map<String, Object> patch = new HashMap<>();
         patch.put("checkbox_ultra_low_latency", true);

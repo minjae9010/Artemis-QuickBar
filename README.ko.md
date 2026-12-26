@@ -17,6 +17,14 @@ Artemis QuickBar는 Moonlight Android v12.2를 기반으로 만든 안드로이�
 - 멀티터치 모드에서 **두 손가락으로 확대/축소(Two-finger pinch to zoom)**를 켜면 두 손가락을 오므리거나 벌려 확대·축소하고, 함께 움직여 화면을 이동할 수 있습니다. 첫 번째 손가락을 약 300ms 동안 같은 위치에 댄 뒤 두 번째 손가락을 대면 화면 이동 대신 스크롤할 수 있습니다. 이 설정을 끄면 두 손가락 제스처가 호스트로 전달됩니다.
 - 설정에서 퀵바를 숨길 수 있습니다. 기존 화면 이동·확대/축소 전용 토글도 필요에 따라 사용할 수 있습니다.
 
+## 전체화면과 3D 모드
+
+바탕화면 가장자리까지 보려면 **비디오 화면 맞춤 → 맞춤**을 선택하고 퀵바의 확대 버튼을 길게 눌러 위치를 초기화하세요. **채우기**는 화면 비율이 다르면 가장자리가 잘립니다. **전체화면 사용**은 기본으로 켜져 있으며 안드로이드 시스템 표시줄을 숨깁니다.
+
+**렌더링 모드**의 기본값은 2D입니다. OpenGL ES 3.0을 지원하는 기기와 좌우 분할 디스플레이를 사용한다면 **AI 좌우 분할 3D (SBS)** 또는 **AI 좌우 분할 3D 영화 (동기화)**를 선택한 뒤 다시 연결하세요. 스트리밍 해상도는 한쪽 눈에 표시할 크기로 설정합니다. 일반 3D는 가장 최근에 계산한 깊이를 사용하고, 영화 모드는 현재 프레임의 깊이를 최대 100ms 기다립니다. 두 모드 모두 해당 세션에서 SDR을 사용하고 화면 속 화면을 끕니다. 효과 강도와 수렴 위치, 좌우 균형은 비디오 설정에서 조절할 수 있습니다. 초기화에 실패하면 2D로 돌아갑니다.
+
+**성능 모니터**에서 성능 표시와 로그를 설정할 수 있습니다. 저지연 프레임 처리나 정밀 수직 동기화를 켜면 균형 모드를 사용합니다. 패킷 손실 완화는 추가 제어 패킷을 전송하며 기본값은 꺼짐입니다.
+
 ## 로컬 디버그 빌드
 
 JDK 21, Android SDK Platform 37.0, NDK 29.0.14206865, 저장소에 포함된 Gradle 9.7.1 래퍼를 사용합니다. `ANDROID_HOME`을 설정하거나 로컬 `local.properties`에 `sdk.dir`을 지정하세요. AGP의 기본 Build-Tools 버전은 36.0.0입니다.
@@ -60,7 +68,7 @@ Artemis QuickBar는 GitHub에서 별도 저장소로 만들어져 원본을 가�
 | [Artemis (ClassicOldSong)](https://github.com/ClassicOldSong/moonlight-android) | [v20.2.6](https://github.com/ClassicOldSong/moonlight-android/releases/tag/v20.2.6) (`4de0227`) | Artemis 입력 기능과 Apollo 연동 |
 | [Moonlit Artemis (4had45)](https://github.com/4had45/moonlit-artemis) | [v20.2.6-moonlit.1](https://github.com/4had45/moonlit-artemis/releases/tag/v20.2.6-moonlit.1), 기능 커밋 [`8b1f8a10`](https://github.com/4had45/moonlit-artemis/commit/8b1f8a109a85db1528a770d350dcd66935bda72b) | 퀵바, 모니터 전환, 두 손가락 제스처, 확대 상태에서의 포인터 좌표 보정 |
 
-원본 프로젝트의 릴리스 태그를 기준으로 통합했으며, Moonlit 릴리스의 병합 기준은 Artemis v20.2.6입니다. Moonlight v12.2와 Artemis v20.2.6의 병합 기준이 되는 공통 조상 커밋은 `27ded2ad`와 `f10085f5`입니다. Artemis 개발 브랜치와 Moonlit의 릴리스 서명 및 패키지 변경 사항은 포함하지 않았습니다. 네이티브 코어와 하위 서브모듈은 Moonlight v12.2에서 사용한 버전으로 고정했고, Apollo 서버 명령 어댑터는 Artemis 코어를 바탕으로 별도로 적용했습니다.
+원본 프로젝트의 릴리스 태그를 기준으로 통합했으며, Moonlit 릴리스의 병합 기준은 Artemis v20.2.6입니다. Moonlight v12.2와 Artemis v20.2.6의 병합 기준이 되는 공통 조상 커밋은 `27ded2ad`와 `f10085f5`입니다. [Artemis 개발 브랜치 c5cf27f4](https://github.com/ClassicOldSong/moonlight-android/commit/c5cf27f4dc822db0e863c4691e7a70c74bea977a)에서 Janyger의 MiDaS 기반 입체 영상 변환과 디코더 설정, 입력 개선 사항을 통합했습니다. QuickBar의 설정 검색과 패키지, 서명 방식, 통합 APK는 유지합니다. 네이티브 코어와 하위 서브모듈은 Moonlight v12.2에서 사용한 버전으로 고정했고, Apollo 서버 명령 어댑터는 Artemis 코어를 바탕으로 별도로 적용했습니다.
 
 ## 라이선스
 
