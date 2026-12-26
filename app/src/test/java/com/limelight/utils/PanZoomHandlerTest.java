@@ -23,6 +23,57 @@ import static org.mockito.Mockito.verify;
 @Config(sdk = 33)
 public class PanZoomHandlerTest {
     @Test
+    public void staleOffsetsCannotMoveDesktopOutsideFittedArea() {
+        Context context = ApplicationProvider.getApplicationContext();
+        FrameLayout parent = new FrameLayout(context);
+        View stream = new View(context);
+        parent.addView(stream);
+        parent.layout(0, 0, 2400, 1080);
+        stream.layout(0, 0, 1920, 1080);
+        PanZoomHandler handler = new PanZoomHandler(context, null, stream, new PreferenceConfiguration());
+
+        handler.setInitialZoomAndPan(1f, 680f, 100f);
+
+        assertEquals(240f, stream.getX(), 0f);
+        assertEquals(0f, stream.getY(), 0f);
+        assertEquals(2160f, stream.getX() + stream.getWidth(), 0f);
+    }
+
+    @Test
+    public void layoutCorrectsRestoredZoomBeforeAndAfterResize() {
+        Context context = ApplicationProvider.getApplicationContext();
+        FrameLayout parent = new FrameLayout(context);
+        View stream = new View(context);
+        parent.addView(stream);
+        PanZoomHandler handler = new PanZoomHandler(context, null, stream, new PreferenceConfiguration());
+        handler.setInitialZoomAndPan(2f, -2200, 160);
+        parent.layout(0, 0, 1000, 600);
+        stream.layout(0, 0, 1000, 600);
+        assertEquals(-1000f, stream.getX(), 0f);
+        assertEquals(0f, stream.getY(), 0f);
+
+        parent.layout(0, 0, 500, 300);
+        stream.layout(0, 0, 500, 300);
+        assertEquals(-500f, stream.getX(), 0f);
+        assertEquals(0f, stream.getY(), 0f);
+    }
+
+    @Test
+    public void resetRecentersCroppedFillAfterPanning() {
+        Context context = ApplicationProvider.getApplicationContext();
+        FrameLayout parent = new FrameLayout(context);
+        View stream = new View(context);
+        parent.addView(stream);
+        parent.layout(0, 0, 1000, 600);
+        stream.layout(0, 0, 1200, 600);
+        PanZoomHandler handler = new PanZoomHandler(context, mock(Game.class), stream, new PreferenceConfiguration());
+        handler.setInitialZoomAndPan(2f, -900, -100);
+        handler.resetZoomAndPan();
+        assertEquals(-100f, stream.getX(), 0f);
+        assertEquals(0f, stream.getY(), 0f);
+    }
+
+    @Test
     public void pinchRetainsContentUnderMovingFocus() {
         Context context = ApplicationProvider.getApplicationContext();
         FrameLayout parent = new FrameLayout(context);

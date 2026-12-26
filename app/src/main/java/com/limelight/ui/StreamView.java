@@ -10,6 +10,9 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.WindowInsetsCompat;
+
 import com.limelight.utils.ExternalDisplayControlActivity;
 
 public class StreamView extends SurfaceView {
@@ -22,7 +25,25 @@ public class StreamView extends SurfaceView {
     private boolean commitTextEnabled = false;
 
     public void setDesiredAspectRatio(double aspectRatio) {
-        this.desiredAspectRatio = aspectRatio;
+        if (desiredAspectRatio != aspectRatio) {
+            desiredAspectRatio = aspectRatio;
+            requestLayout();
+        }
+    }
+
+    public void applyStreamInsets(WindowInsetsCompat insets, boolean useCutout, boolean windowed) {
+        // Transient bars overlay fullscreen video. Only persistent window chrome needs space.
+        int types = useCutout ? 0 : WindowInsetsCompat.Type.displayCutout();
+        if (windowed) {
+            types |= WindowInsetsCompat.Type.systemBars();
+        }
+        Insets safe = insets.getInsets(types);
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) getLayoutParams();
+        if (params.leftMargin != safe.left || params.rightMargin != safe.right ||
+                params.topMargin != safe.top || params.bottomMargin != safe.bottom) {
+            params.setMargins(safe.left, safe.top, safe.right, safe.bottom);
+            setLayoutParams(params);
+        }
     }
 
     public void setInputCallbacks(InputCallbacks callbacks) {
@@ -30,7 +51,10 @@ public class StreamView extends SurfaceView {
     }
 
     public void setFillDisplay(boolean fillDisplay) {
-        this.fillDisplay = fillDisplay;
+        if (this.fillDisplay != fillDisplay) {
+            this.fillDisplay = fillDisplay;
+            requestLayout();
+        }
     }
 
     public void setCommitTextEnabled(boolean enabled) {
@@ -66,31 +90,17 @@ public class StreamView extends SurfaceView {
             return;
         }
 
-        // Based on code from: https://www.buzzingandroid.com/2012/11/easy-measuring-of-custom-views-with-specific-aspect-ratio/
         int widthSize = MeasureSpec.getSize(widthMeasureSpec);
         int heightSize = MeasureSpec.getSize(heightMeasureSpec);
 
-        int measuredHeight, measuredWidth;
-        if (fillDisplay) {
-            if (widthSize < heightSize * desiredAspectRatio) {
-                measuredHeight = heightSize;
-                measuredWidth = (int)(heightSize * desiredAspectRatio);
-            } else {
-                measuredWidth = widthSize;
-                measuredHeight = (int)(widthSize / desiredAspectRatio);
-            }
+        // Round to the nearest pixel so floating-point error cannot leave a seam.
+        boolean widerThanStream = widthSize > heightSize * desiredAspectRatio;
+        if (widerThanStream != fillDisplay) {
+            widthSize = (int) Math.round(heightSize * desiredAspectRatio);
+        } else {
+            heightSize = (int) Math.round(widthSize / desiredAspectRatio);
         }
-        else {
-            if (widthSize > heightSize * desiredAspectRatio) {
-                measuredHeight = heightSize;
-                measuredWidth = (int)(measuredHeight * desiredAspectRatio);
-            } else {
-                measuredWidth = widthSize;
-                measuredHeight = (int)(measuredWidth / desiredAspectRatio);
-            }
-        }
-
-        setMeasuredDimension(measuredWidth, measuredHeight);
+        setMeasuredDimension(widthSize, heightSize);
     }
 
     @Override

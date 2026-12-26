@@ -5,6 +5,7 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewGroup;
 
 import com.limelight.Game;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -14,20 +15,19 @@ public class PanZoomHandler {
 
     private final Game game;
     private final View streamView;
-    private final PreferenceConfiguration prefConfig;
     private final boolean isTopMode;
     private final ScaleGestureDetector scaleGestureDetector;
     private final GestureDetector gestureDetector;
-    private View parent;
+    private final View parent;
     private float scaleFactor = 1.0f;
     private float childX, childY = 0;
-    private float parentWidth, parentHeight = 0;
+    private float parentWidth, parentHeight, originX, originY;
     private float childWidth, childHeight = 0;
 
     public PanZoomHandler(Context context, Game game, View streamView, PreferenceConfiguration prefConfig) {
         this.game = game;
         this.streamView = streamView;
-        this.prefConfig = prefConfig;
+        this.parent = (View) streamView.getParent();
         this.isTopMode = prefConfig.alignDisplayTopCenter;
         scaleGestureDetector = new ScaleGestureDetector(context, new ScaleListener());
         gestureDetector = new GestureDetector(context, new GestureListener());
@@ -35,6 +35,12 @@ public class PanZoomHandler {
         // Everything gets easier with 0,0 as the pivot point
         streamView.setPivotX(0);
         streamView.setPivotY(0);
+
+        // Letterboxing can change without resizing the decoder surface.
+        View.OnLayoutChangeListener listener = (v, l, t, r, b, oldL, oldT, oldR, oldB) -> updateLayout();
+        streamView.addOnLayoutChangeListener(listener);
+        parent.addOnLayoutChangeListener(listener);
+        updateLayout();
     }
 
     public void handleTouchEvent(MotionEvent motionEvent) {
@@ -42,68 +48,48 @@ public class PanZoomHandler {
         gestureDetector.onTouchEvent(motionEvent);
     }
 
-    private void updateDimensions() {
-        childHeight = streamView.getHeight() * scaleFactor;
-        childWidth = streamView.getWidth() * scaleFactor;
-        parentWidth = parent.getWidth();
-        parentHeight = parent.getHeight();
-    }
-
-    private void constrainToBounds() {
-        updateDimensions();
-
-        if (parentWidth >= childWidth) {
-            childX = (parentWidth - childWidth) / 2;
-        } else {
-            float boundaryX = parentWidth - childWidth;
-            childX = Math.max(boundaryX, Math.min(childX, 0));
-        }
-
-        if (parentHeight >= childHeight) {
-            if (isTopMode) {
-                childY = 0;
-            } else {
-                childY = (parentHeight - childHeight) / 2;
-            }
-        } else {
-            float boundaryY = parentHeight - childHeight;
-            childY = Math.max(boundaryY, Math.min(childY, 0));
-        }
-
-        streamView.setX(childX);
-        streamView.setY(childY);
-    }
-
-    public void handleSurfaceChange() {
-        if (childWidth == 0 || parent == null) {
-            // Retrieve parent, should handle both built-in display and external display
-            parent = (View)streamView.getParent();
+    private void updateLayout() {
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) streamView.getLayoutParams();
+        int width = parent.getWidth() - margins.leftMargin - margins.rightMargin;
+        int height = parent.getHeight() - margins.topMargin - margins.bottomMargin;
+        if (width <= 0 || height <= 0 || streamView.getWidth() == 0 || streamView.getHeight() == 0) {
             return;
         }
+        float newChildWidth = streamView.getWidth() * scaleFactor;
+        float newChildHeight = streamView.getHeight() * scaleFactor;
+        if (width == parentWidth && height == parentHeight && originX == margins.leftMargin &&
+                originY == margins.topMargin && newChildWidth == childWidth && newChildHeight == childHeight) {
+            // Parent and child can both dispatch a layout for the same resize.
+            return;
+        }
+        if (isZoomed() && childWidth > 0 && childHeight > 0) {
+            // Keep the same point of the remote desktop under the viewport center.
+            childX = margins.leftMargin + width / 2f +
+                    (childX - originX - parentWidth / 2f) * (newChildWidth / childWidth);
+            childY = margins.topMargin + height / 2f +
+                    (childY - originY - parentHeight / 2f) * (newChildHeight / childHeight);
+        }
+        originX = margins.leftMargin;
+        originY = margins.topMargin;
+        parentWidth = width;
+        parentHeight = height;
+        constrainToBounds(!isZoomed());
+    }
 
-        float prevChildWidth = childWidth;
-        float prevChildHeight = childHeight;
-        float prevParentWidth = parentWidth;
-        float prevParentHeight = parentHeight;
-
-        updateDimensions();
-
-        float viewScaleX = childWidth / prevChildWidth;
-        float viewScaleY = childHeight / prevChildHeight;
-
-        float dPivotX1 = childX - prevParentWidth / 2;
-        float dPivotY1 = childY - prevParentHeight / 2;
-
-        float dPivotX2 = dPivotX1 * viewScaleX;
-        float dPivotY2 = dPivotY1 * viewScaleY;
-
-        childX = dPivotX2 + parentWidth / 2;
-        childY = dPivotY2 + parentHeight / 2;
-
+    private void constrainToBounds(boolean reset) {
+        if (parentWidth <= 0 || parentHeight <= 0) {
+            return;
+        }
+        childWidth = streamView.getWidth() * scaleFactor;
+        childHeight = streamView.getHeight() * scaleFactor;
+        float freeX = parentWidth - childWidth;
+        float freeY = parentHeight - childHeight;
+        childX = reset || freeX >= 0 ? originX + (int) (freeX / 2)
+                : Math.max(originX + freeX, Math.min(childX, originX));
+        childY = reset || freeY >= 0 ? originY + (isTopMode ? 0 : (int) (freeY / 2))
+                : Math.max(originY + freeY, Math.min(childY, originY));
         streamView.setX(childX);
         streamView.setY(childY);
-
-        constrainToBounds();
     }
 
     private class ScaleListener extends ScaleGestureDetector.SimpleOnScaleGestureListener {
@@ -127,10 +113,7 @@ public class PanZoomHandler {
             streamView.setScaleX(scaleFactor);
             streamView.setScaleY(scaleFactor);
 
-            streamView.setX(childX);
-            streamView.setY(childY);
-
-            constrainToBounds();
+            constrainToBounds(!isZoomed());
             return true;
         }
 
@@ -146,10 +129,7 @@ public class PanZoomHandler {
             childX = streamView.getX() - distanceX;
             childY = streamView.getY() - distanceY;
 
-            streamView.setX(childX);
-            streamView.setY(childY);
-
-            constrainToBounds();
+            constrainToBounds(false);
             return true;
         }
     }
@@ -159,10 +139,6 @@ public class PanZoomHandler {
 
     // Starts a pinch that zooms around and pans with the focus of the fingers
     public void beginPinch(float focusX, float focusY, float span) {
-        if (parent == null) {
-            parent = (View)streamView.getParent();
-        }
-
         childX = streamView.getX();
         childY = streamView.getY();
         pinchStartScale = scaleFactor;
@@ -182,7 +158,7 @@ public class PanZoomHandler {
         streamView.setScaleX(scaleFactor);
         streamView.setScaleY(scaleFactor);
 
-        constrainToBounds();
+        constrainToBounds(!isZoomed());
     }
 
     public void endPinch() {
@@ -190,27 +166,17 @@ public class PanZoomHandler {
     }
 
     public void setInitialZoomAndPan(float scale, float offsetX, float offsetY) {
-        this.scaleFactor = scale;
-        // apply to view
+        scaleFactor = Float.isNaN(scale) ? 1f : Math.max(1f, Math.min(scale, MAX_SCALE));
         streamView.setScaleX(scaleFactor);
         streamView.setScaleY(scaleFactor);
-        this.childX = offsetX;
-        this.childY = offsetY;
-        streamView.setX(childX);
-        streamView.setY(childY);
+        childX = Float.isNaN(offsetX) ? 0f : offsetX;
+        childY = Float.isNaN(offsetY) ? 0f : offsetY;
+        constrainToBounds(!isZoomed());
     }
 
     // Returns to the unzoomed, fitted view
     public void resetZoomAndPan() {
-        if (parent == null) {
-            parent = (View) streamView.getParent();
-        }
-        scaleFactor = 1.0f;
-        streamView.setScaleX(scaleFactor);
-        streamView.setScaleY(scaleFactor);
-        if (parent != null) {
-            constrainToBounds();
-        }
+        setInitialZoomAndPan(1f, 0f, 0f);
         game.updatePipAutoEnter();
     }
 
