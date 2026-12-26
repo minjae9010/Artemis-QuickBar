@@ -744,6 +744,10 @@
     <string name="perf_overlay_drawn_fps">GpuFPS:</string>
     <string name="perf_overlay_ai_fps">3DFPS:</string>
     <string name="perf_overlay_ai_delegate">Delegate:</string>
+    <string name="invalid_manual_bitrate">Enter 0.5 to 9999.999 Mbps, with up to three decimal places.</string>
+    <string name="settings_stereo_conflict">3D uses SDR and disables picture-in-picture. Switch to 2D to use this setting.</string>
+    <string name="settings_pacing_override">Balanced mode is active. To change it, turn off %1$s.</string>
+    <string name="settings_bitrate_help">Use the slider or enter Mbps directly. Lower the bitrate on slow connections.</string>
     <string name="title_render_mode">Render Mode</string>
     <string name="title_render_mode_convergence_title">3D Convergence</string>
     <string name="title_render_mode_convergence_description">50 places the reference depth at the screen. Adjust to move the image forward or back.</string>

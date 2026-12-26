@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="category_general_settings">일반 설정</string>
-    <string name="category_video_settings">비디오 설정</string>
-    <string name="title_settings_misc">기타</string>
+    <string name="category_video_settings">화면 및 화질</string>
+    <string name="title_settings_misc">언어 및 앱 정보</string>
     <string name="summary_auto_orientation">스트리밍을 시작할 때 기기 방향에 맞춰 스트리밍 화면을 표시합니다.</string>
     <string name="summary_auto_touch_sensitivity">감도가 높으면 작은 움직임으로도 경계를 벗어나 조작할 수 없게 될 수 있습니다. 이 옵션을 선택해 이를 방지하세요.</string>
     <string name="summary_back_as_guide">컨트롤러의 뒤로 버튼을 누르면 Guide(PS/HOME) 버튼 입력을 보냅니다.</string>
@@ -41,7 +41,7 @@
     <string name="summary_trackpad_drag_drop_vibration">Samsung 트랙패드 기기에서 드래그 앤 드롭에 진동 피드백을 사용합니다.</string>
     <string name="summary_trackpad_swap_axis">일부 기기에서는 트랙패드 입력 축이 회전되어 있을 수 있습니다. 이 옵션이 도움이 될 수 있습니다.</string>
     <string name="summary_vibrate_keyboard">화면 버튼을 누르면 휴대전화 진동 모터가 작동합니다. 가상 게임패드 버튼에도 사용할 수 있습니다.</string>
-    <string name="title_auto_orientation">화면 방향 자동 설정</string>
+    <string name="title_auto_orientation">화면 방향 자동 조절</string>
     <string name="title_auto_touch_sensitivity">터치 좌표가 경계를 벗어나면 화면 중앙으로 자동 복귀</string>
     <string name="title_back_as_guide">뒤로 버튼을 Guide 키로 사용</string>
     <string name="title_checkbox_back_as_meta">뒤로 버튼을 Meta 키로 사용</string>
@@ -70,7 +70,7 @@
     <string name="title_share_performance_logs_button">성능 로그 공유</string>
     <string name="title_smart_clipboard_sync">스마트 클립보드 동기화 (실험용)</string>
     <string name="title_smart_clipboard_sync_toast">클립보드 동기화 알림</string>
-    <string name="title_special_key_layout">특수 키 레이아웃</string>
+    <string name="title_special_key_layout">가상 키 및 레이아웃</string>
     <string name="title_square_buttons">일반 버튼을 사각형으로 표시</string>
     <string name="title_top_center_display">화면 위쪽 가운데에 표시</string>
     <string name="title_touchpad_sensitivity_x">터치패드 X축 감도</string>
@@ -341,7 +341,7 @@
     <string name="summary_resolution_scale_factor">서버가 요청하는 가상 화면 해상도에 이 배율을 적용합니다. 스트리밍 해상도에는 영향을 주지 않습니다. 예: 120%는 2000x1000을 2400x1200으로 만듭니다. Apollo가 필요합니다.</string>
     <string name="summary_seekbar_metered_bitrate">높은 비트레이트는 데이터를 더 많이 사용합니다. 낮추면 종량제 네트워크에서 더 부드럽게 스트리밍할 수 있습니다. 0으로 설정하면 위 비트레이트 설정의 ¼을 사용합니다.</string>
     <string name="summary_show_guide_button">화면에 Guide 버튼을 표시합니다.</string>
-    <string name="summary_show_overlay_zoom_toggle_button">플로팅 빠른 바에 이동/확대 모드를 전환하는 버튼을 추가합니다.</string>
+    <string name="summary_show_overlay_zoom_toggle_button">퀵바에 이동 모드와 확대 모드를 바꾸는 버튼을 표시합니다.</string>
     <string name="summary_show_quick_bar">모니터 전환(길게 누르면 전체 목록) 및 키보드 표시 버튼이 있는 이동식 바를 표시합니다. 옮긴 위치는 기억됩니다. 이동/확대 버튼을 길게 누르면 확대/축소가 초기화됩니다.</string>
     <string name="summary_show_virtual_key">터치스크린에 가상 특수 키를 표시합니다. 키 투명도는 가상 게임패드와 공유됩니다.</string>
     <string name="summary_special_key_help">사용자 지정 특수 키 설정 방법</string>
@@ -376,9 +376,9 @@
     <string name="title_performance_link">성능 대시보드</string>
     <string name="title_pinch_to_zoom">두 손가락으로 확대/축소</string>
     <string name="title_resolution_scale_factor">해상도 배율</string>
-    <string name="title_seekbar_metered_bitrate">종량제 네트워크의 비디오 비트레이트</string>
+    <string name="title_seekbar_metered_bitrate">종량제 연결 비트레이트</string>
     <string name="title_show_guide_button">Guide 버튼 표시</string>
-    <string name="title_show_overlay_zoom_toggle_button">오버레이 이동/확대 전환 버튼 표시</string>
+    <string name="title_show_overlay_zoom_toggle_button">이동·확대 전환 버튼</string>
     <string name="title_show_virtual_key">화면에 가상 키 표시</string>
     <string name="title_special_key_help">사용자 지정 키 도움말</string>
     <string name="title_touch_sensitivity">터치스크린 감도</string>
@@ -387,7 +387,7 @@
     <string name="title_touchscreen_mode">터치스크린 모드</string>
     <string name="title_trackpad_sensitivity_x">트랙패드 X축 감도</string>
     <string name="title_trackpad_sensitivity_y">트랙패드 Y축 감도</string>
-    <string name="title_video_scale_mode">비디오 화면 맞춤</string>
+    <string name="title_video_scale_mode">화면 맞춤</string>
     <string name="video_scale_mode_fill">채우기</string>
     <string name="video_scale_mode_fit">맞춤</string>
     <string name="video_scale_mode_stretch">늘이기</string>
@@ -402,14 +402,18 @@
     <string name="perf_overlay_drawn_fps">출력 FPS</string>
     <string name="perf_overlay_ai_fps">깊이 FPS</string>
     <string name="perf_overlay_ai_delegate">추론 장치</string>
-    <string name="title_render_mode">렌더링 모드</string>
+    <string name="invalid_manual_bitrate">0.5~9999.999 Mbps 사이로 소수점 세 자리까지 입력하세요.</string>
+    <string name="settings_stereo_conflict">3D에서는 SDR만 지원하며 작은 화면 모드(PiP)를 사용할 수 없습니다. 이 설정을 쓰려면 2D로 전환하세요.</string>
+    <string name="settings_pacing_override">균형 모드가 적용됩니다. 변경하려면 %1$s 옵션을 끄세요.</string>
+    <string name="settings_bitrate_help">슬라이더로 조절하거나 Mbps 단위로 직접 입력하세요. 연결이 느리면 값을 낮추세요.</string>
+    <string name="title_render_mode">2D / 3D 렌더링 모드</string>
     <string name="title_render_mode_convergence_title">3D 수렴 위치</string>
     <string name="title_render_mode_convergence_description">50을 기준으로 화면 앞뒤의 깊이 기준점을 조정합니다.</string>
     <string name="title_render_mode_balance_shift_title">3D 좌우 균형</string>
     <string name="title_render_mode_balance_shift_description">양쪽 눈의 시차 배분을 정합니다. 50은 양쪽이 같습니다.</string>
     <string name="title_render_mode_strength_title">3D 효과 강도</string>
     <string name="title_render_mode_strength_description">값이 클수록 입체감이 강해집니다.</string>
-    <string name="summary_render_mode">SDR 영상을 AI로 좌우 분할 3D로 변환합니다. 영화 모드는 깊이 계산을 기다려 영상과 맞춥니다.</string>
+    <string name="summary_render_mode">3D는 좌우 분할 화면을 사용합니다. 영화 모드는 영상과 깊이 정보를 맞춥니다.</string>
     <string name="title_checkbox_right_alt_as_meta">오른쪽 Alt를 Command로 사용</string>
     <string name="summary_right_alt_as_meta">Mac에서 오른쪽 Alt 조합을 Command 조합으로 보냅니다. 왼쪽 Alt는 그대로 사용합니다.</string>
     <string name="title_checkbox_forceTightThresholds">정밀 수직 동기화(실험적)</string>

@@ -79,9 +79,9 @@ public class StreamSettings extends AppCompatActivity {
 
     void reloadSettings() {
         updateDisplayPixelCount();
-        String currentCategory = prefsFragment == null ? null : prefsFragment.getCurrentCategory();
+        SettingsFragment previous = prefsFragment;
         prefsFragment = new SettingsFragment();
-        prefsFragment.setInitialCategory(currentCategory);
+        prefsFragment.restoreNavigation(previous);
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.stream_settings, prefsFragment
         ).commitAllowingStateLoss();
@@ -168,6 +168,7 @@ public class StreamSettings extends AppCompatActivity {
     }
 
     public static class SettingsFragment extends PreferenceFragmentCompat {
+        private static final String EXPANDED_STATE_KEY = "settings_details_expanded";
         private static final String CATEGORY_STATE_KEY = "settings_current_category";
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
@@ -175,10 +176,11 @@ public class StreamSettings extends AppCompatActivity {
         private PreferenceConfiguration prevPrefConfig;
         private SettingsNavigation navigation;
 
-        public void setInitialCategory(String category) {
-            if (category != null) {
+        public void restoreNavigation(SettingsFragment previous) {
+            if (previous != null && previous.navigation != null) {
                 Bundle args = new Bundle();
-                args.putString(CATEGORY_STATE_KEY, category);
+                args.putString(CATEGORY_STATE_KEY, previous.getCurrentCategory());
+                args.putBoolean(EXPANDED_STATE_KEY, previous.navigation.isExpanded());
                 setArguments(args);
             }
         }
@@ -195,6 +197,7 @@ public class StreamSettings extends AppCompatActivity {
         public void onSaveInstanceState(@NonNull Bundle outState) {
             super.onSaveInstanceState(outState);
             outState.putString(CATEGORY_STATE_KEY, getCurrentCategory());
+            outState.putBoolean(EXPANDED_STATE_KEY, navigation != null && navigation.isExpanded());
         }
 
         @Override
@@ -343,10 +346,10 @@ public class StreamSettings extends AppCompatActivity {
                 fps = prefs.getString(PreferenceConfiguration.FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS);
             }
 
-            prefs.edit()
-                    .putInt(PreferenceConfiguration.BITRATE_PREF_STRING,
-                            PreferenceConfiguration.getDefaultBitrate(res, fps))
-                    .apply();
+            int bitrate = PreferenceConfiguration.getDefaultBitrate(res, fps);
+            prefs.edit().putInt(PreferenceConfiguration.BITRATE_PREF_STRING, bitrate).apply();
+            SeekBarPreference slider = findPreference(PreferenceConfiguration.BITRATE_PREF_STRING);
+            slider.setProgress(bitrate);
         }
 
         @NonNull
@@ -366,11 +369,14 @@ public class StreamSettings extends AppCompatActivity {
             prevPrefConfig = PreferenceConfiguration.readPreferences(requireContext(), getPrefs());
             initializePreferences();
             Bundle state = savedInstanceState == null ? getArguments() : savedInstanceState;
-            navigation = new SettingsNavigation(this, state == null ? null : state.getString(CATEGORY_STATE_KEY));
+            navigation = new SettingsNavigation(this, state == null ? null : state.getString(CATEGORY_STATE_KEY),
+                    state != null && state.getBoolean(EXPANDED_STATE_KEY));
         }
 
         public void initializePreferences() {
             addPreferencesFromResource(R.xml.preferences);
+            SeekBarPreference bitrate = findPreference(PreferenceConfiguration.BITRATE_PREF_STRING);
+            bitrate.setProgress(prevPrefConfig.bitrate);
             PreferenceScreen screen = getPreferenceScreen();
 
             AppCompatActivity activity = (AppCompatActivity) requireActivity();
@@ -908,28 +914,6 @@ public class StreamSettings extends AppCompatActivity {
                 });
             }
 
-            EditTextPreference bitrateEditPref = findPreference(PreferenceConfiguration.CUSTOM_BITRATE_PREF_STRING);
-            if (bitrateEditPref != null) {
-                bitrateEditPref.setOnBindEditTextListener((EditText editText) -> {
-                    editText.setInputType(InputType.TYPE_NUMBER_FLAG_DECIMAL);
-                    editText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
-                });
-
-                bitrateEditPref.setOnPreferenceChangeListener((preference, newValue) -> {
-                    String value = (String) newValue;
-                    if (TextUtils.isEmpty(value)) {
-                        Toast.makeText(getActivity(), getString(R.string.pref_enter_value_0_9999), Toast.LENGTH_SHORT).show();
-                        return false;
-                    }
-                    float bitrateValue = Float.parseFloat(value) * 1000;
-                    int bitrate = (int) bitrateValue;
-                    SharedPreferences prefs = getPrefs();
-                    prefs.edit().putInt(PreferenceConfiguration.BITRATE_PREF_STRING, bitrate).apply();
-                    Toast.makeText(getActivity(), getString(R.string.pref_set_success), Toast.LENGTH_SHORT).show();
-                    return true;
-                });
-            }
-
             EditTextPreference resolutionEditPref = findPreference(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING);
             if (resolutionEditPref != null) {
                 resolutionEditPref.setOnBindEditTextListener((EditText editText) -> {
@@ -938,22 +922,16 @@ public class StreamSettings extends AppCompatActivity {
                 });
 
                 resolutionEditPref.setOnPreferenceChangeListener((preference, newValue) -> {
-                    String value = (String) newValue;
-                    if (TextUtils.isEmpty(value)) {
-                        Toast.makeText(getActivity(), getString(R.string.pref_enter_value_0_9999), Toast.LENGTH_SHORT).show();
-                        return false;
-                    }
-
-                    // Verify format: [width]x[height]
-                    String[] resolutionSegments = value.split("x");
+                    String value = newValue.toString().trim().replace('X', 'x').replace('×', 'x');
+                    String[] resolutionSegments = value.split("x", -1);
                     if (resolutionSegments.length != 2) {
                         Toast.makeText(getActivity(), getString(R.string.pref_error_occurred), Toast.LENGTH_SHORT).show();
                         return false;
                     }
 
                     try {
-                        int width = Integer.parseInt(resolutionSegments[0]);
-                        int height = Integer.parseInt(resolutionSegments[1]);
+                        int width = Integer.parseInt(resolutionSegments[0].trim());
+                        int height = Integer.parseInt(resolutionSegments[1].trim());
                         
                         if (width <= 0 || height <= 0) {
                             Toast.makeText(getActivity(), getString(R.string.pref_error_occurred), Toast.LENGTH_SHORT).show();
@@ -961,9 +939,9 @@ public class StreamSettings extends AppCompatActivity {
                         }
 
                         // Save the value and reload settings
-                        editAndReload(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING, value);
-
-                        return true;
+                        editAndReload(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING, width + "x" + height);
+                        // The normalized value is already stored. Do not persist the raw input over it.
+                        return false;
                     } catch (NumberFormatException e) {
                         Toast.makeText(getActivity(), getString(R.string.pref_error_occurred), Toast.LENGTH_SHORT).show();
                         return false;
@@ -986,20 +964,19 @@ public class StreamSettings extends AppCompatActivity {
                     }
                     
                     try {
-                        float refreshRate = Float.parseFloat(value);
-                        if (refreshRate <= 0) {
+                        float refreshRate = Float.parseFloat(value.trim().replace(',', '.'));
+                        if (!(refreshRate >= 0.001f && refreshRate < 10000)) {
                             Toast.makeText(getActivity(), getString(R.string.pref_enter_value_0_9999), Toast.LENGTH_SHORT).show();
                             return false;
                         }
                         
                         // Format to max 3 decimal places
-                        String formattedValue = String.format("%.3f", refreshRate);
+                        String formattedValue = String.format(java.util.Locale.ROOT, "%.3f", refreshRate);
                         // Remove trailing zeros
                         formattedValue = formattedValue.replaceAll("0+$", "").replaceAll("\\.$", "");
 
                         editAndReload(PreferenceConfiguration.CUSTOM_REFRESH_RATE_PREF_STRING, formattedValue);
-
-                        return true;
+                        return false;
                     } catch (NumberFormatException e) {
                         Toast.makeText(getActivity(), getString(R.string.pref_error_occurred), Toast.LENGTH_SHORT).show();
                         return false;

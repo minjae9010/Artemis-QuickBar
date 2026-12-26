@@ -133,9 +133,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 
@@ -2440,93 +2438,28 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    //灵敏度保存到集合 适配多个手指
-    private Map<String,SensitivityBean> sensitivityMap=new HashMap<>();
+    private final TouchInputState touchInput = new TouchInputState();
 
-    //修改移动的触控灵敏度（通过修改移动的距离实现） 默认使用右半边屏幕的时候开启
-    private float[] getStreamViewRelativeSensitivityXY(MotionEvent event,float normalizedX,float normalizedY,int pointerIndex){
-        float[] normalized=new float[2];
-        normalized[0]=normalizedX;
-        normalized[1]=normalizedY;
-
-        //如果不是全局模式 并且 坐标 不在右边 则返回
-        if(!prefConfig.touchSensitivityGlobal&&normalizedX<getResources().getDisplayMetrics().widthPixels/2){
-            return normalized;
-        }
-        if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
-            SensitivityBean bean=sensitivityMap.get(String.valueOf(event.getPointerId(pointerIndex)));
-            if(bean==null){
-                bean=new SensitivityBean();
-            }
-            if(bean.getLastAbsoluteX() !=-1){
-                float dx=normalizedX- bean.getLastAbsoluteX();
-                float dy=normalizedY- bean.getLastAbsoluteY();
-                dx*=0.01f*prefConfig.touchSensitivityX;//灵敏度
-                dy*=0.01f*prefConfig.touchSensitivityY;
-                normalizedX= bean.getLastRelativelyX() +dx;
-                normalizedY= bean.getLastRelativelyY() +dy;
-            }
-            if(prefConfig.touchSensitivityRotationAuto){
-                if(normalizedX>= streamView.getWidth()){
-                    normalizedX= streamView.getWidth()/2.0f;
-                }
-                if(normalizedY>= streamView.getHeight()){
-                    normalizedY= streamView.getHeight()/2.0f;
-                }
-            }
-            bean.setLastAbsoluteX(event.getX(pointerIndex));
-            bean.setLastAbsoluteY(event.getY(pointerIndex));
-            bean.setLastRelativelyX(normalizedX);
-            bean.setLastRelativelyY(normalizedY);
-            sensitivityMap.put(String.valueOf(event.getPointerId(pointerIndex)),bean);
-        }
-        //抬起的时候，恢复初始化状态
-        if (event.getActionMasked() == MotionEvent.ACTION_UP||event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
-            sensitivityMap.remove(String.valueOf(event.getPointerId(pointerIndex)));
-        }
-        normalized[0]=normalizedX;
-        normalized[1]=normalizedY;
-        return normalized;
+    private float streamX(float x) {
+        return QuickBarMath.toUnscaledCoordinate(x, streamView.getX(), streamView.getScaleX());
     }
 
+    private float streamY(float y) {
+        return QuickBarMath.toUnscaledCoordinate(y, streamView.getY(), streamView.getScaleY());
+    }
 
-    private float[] getStreamViewRelativeNormalizedXY(View view, MotionEvent event, int pointerIndex) {
-        float normalizedX = event.getX(pointerIndex);
-        float normalizedY = event.getY(pointerIndex);
-        //开启自定义修改触控灵敏度 并且 数值不为100
-        if(prefConfig.enableTouchSensitivity&&(prefConfig.touchSensitivityX !=100||prefConfig.touchSensitivityY!=100)){
-            float[] normalized=getStreamViewRelativeSensitivityXY(event,normalizedX,normalizedY,pointerIndex);
-            normalizedX=normalized[0];
-            normalizedY=normalized[1];
-        }
-        // For the containing background view, we must subtract the origin
-        // of the StreamView to get video-relative coordinates.
+    private void updateTouchInput(View view, MotionEvent event, int pointerIndex) {
+        int width = streamView.getWidth();
+        int height = streamView.getHeight();
+        touchInput.position(event.getActionMasked(), event.getPointerId(pointerIndex),
+                event.getX(pointerIndex), event.getY(pointerIndex), width, height, prefConfig);
         if (view != streamView) {
-            float[] normalized = getNormalizedCoordinates(streamView, normalizedX, normalizedY);
-            normalizedX = normalized[0];
-            normalizedY = normalized[1];
+            touchInput.x = streamX(touchInput.x);
+            touchInput.y = streamY(touchInput.y);
         }
-
-        normalizedX = Math.max(normalizedX, 0.0f);
-        normalizedY = Math.max(normalizedY, 0.0f);
-
-        normalizedX = Math.min(normalizedX, streamView.getWidth());
-        normalizedY = Math.min(normalizedY, streamView.getHeight());
-
-        normalizedX /= streamView.getWidth();
-        normalizedY /= streamView.getHeight();
-
-        return new float[] { normalizedX, normalizedY };
-    }
-
-    private float[] getNormalizedCoordinates(View streamView, float rawX, float rawY) {
-        float scaleX = streamView.getScaleX();
-        float scaleY = streamView.getScaleY();
-
-        float normalizedX = QuickBarMath.toUnscaledCoordinate(rawX, streamView.getX(), scaleX);
-        float normalizedY = QuickBarMath.toUnscaledCoordinate(rawY, streamView.getY(), scaleY);
-
-        return new float[] { normalizedX, normalizedY };
+        touchInput.x = width > 0 ? Math.min(1f, Math.max(0f, touchInput.x / width)) : 0f;
+        touchInput.y = height > 0 ? Math.min(1f, Math.max(0f, touchInput.y / height)) : 0f;
+        updateContactArea(event, pointerIndex);
     }
 
     private static float normalizeValueInRange(float value, InputDevice.MotionRange range) {
@@ -2568,15 +2501,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return MoonBridge.LI_ROT_UNKNOWN;
     }
 
-    private static float[] polarToCartesian(float r, float theta) {
-        return new float[] { (float)(r * Math.cos(theta)), (float)(r * Math.sin(theta)) };
-    }
-
-    private static float cartesianToR(float[] point) {
-        return (float)Math.sqrt(Math.pow(point[0], 2) + Math.pow(point[1], 2));
-    }
-
-    private float[] getStreamViewNormalizedContactArea(MotionEvent event, int pointerIndex) {
+    private void updateContactArea(MotionEvent event, int pointerIndex) {
         float orientation;
 
         // If the orientation is unknown, we'll just assume it's at a 45 degree angle and scale it by
@@ -2605,28 +2530,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 break;
         }
 
-        // The contact area major axis is parallel to the orientation, so we simply convert
-        // polar to cartesian coordinates using the orientation as theta.
-        float[] contactAreaMajorCartesian = polarToCartesian(contactAreaMajor, orientation);
-
-        // The contact area minor axis is perpendicular to the contact area major axis (and thus
-        // the orientation), so rotate the orientation angle by 90 degrees.
-        float[] contactAreaMinorCartesian = polarToCartesian(contactAreaMinor, (float)(orientation + (Math.PI / 2)));
-
-        // Undo the pan/zoom scaling, since a finger covers less of the video when zoomed in
-        contactAreaMajorCartesian[0] /= streamView.getScaleX();
-        contactAreaMinorCartesian[0] /= streamView.getScaleX();
-        contactAreaMajorCartesian[1] /= streamView.getScaleY();
-        contactAreaMinorCartesian[1] /= streamView.getScaleY();
-
-        // Normalize the contact area to the stream view size
-        contactAreaMajorCartesian[0] = Math.min(Math.abs(contactAreaMajorCartesian[0]), streamView.getWidth()) / streamView.getWidth();
-        contactAreaMinorCartesian[0] = Math.min(Math.abs(contactAreaMinorCartesian[0]), streamView.getWidth()) / streamView.getWidth();
-        contactAreaMajorCartesian[1] = Math.min(Math.abs(contactAreaMajorCartesian[1]), streamView.getHeight()) / streamView.getHeight();
-        contactAreaMinorCartesian[1] = Math.min(Math.abs(contactAreaMinorCartesian[1]), streamView.getHeight()) / streamView.getHeight();
-
-        // Convert the normalized values back into polar coordinates
-        return new float[] { cartesianToR(contactAreaMajorCartesian), cartesianToR(contactAreaMinorCartesian) };
+        touchInput.contact(contactAreaMajor, contactAreaMinor, orientation,
+                streamView.getWidth() * streamView.getScaleX(), streamView.getHeight() * streamView.getScaleY());
     }
 
     private boolean sendPenEventForPointer(View view, MotionEvent event, byte eventType, byte toolType, int pointerIndex) {
@@ -2646,12 +2551,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
-        float[] normalizedCoords = getStreamViewRelativeNormalizedXY(view, event, pointerIndex);
-        float[] normalizedContactArea = getStreamViewNormalizedContactArea(event, pointerIndex);
+        updateTouchInput(view, event, pointerIndex);
         return conn.sendPenEvent(eventType, toolType, penButtons,
-                normalizedCoords[0], normalizedCoords[1],
+                touchInput.x, touchInput.y,
                 getPressureOrDistance(event, pointerIndex),
-                normalizedContactArea[0], normalizedContactArea[1],
+                touchInput.major, touchInput.minor,
                 getRotationDegrees(event, pointerIndex), tiltDegrees) != MoonBridge.LI_ERR_UNSUPPORTED;
     }
 
@@ -2711,12 +2615,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private boolean sendTouchEventForPointer(View view, MotionEvent event, byte eventType, int pointerIndex) {
-        float[] normalizedCoords = getStreamViewRelativeNormalizedXY(view, event, pointerIndex);
-        float[] normalizedContactArea = getStreamViewNormalizedContactArea(event, pointerIndex);
+        updateTouchInput(view, event, pointerIndex);
         return conn.sendTouchEvent(eventType, event.getPointerId(pointerIndex),
-                normalizedCoords[0], normalizedCoords[1],
+                touchInput.x, touchInput.y,
                 getPressureOrDistance(event, pointerIndex),
-                normalizedContactArea[0], normalizedContactArea[1],
+                touchInput.major, touchInput.minor,
                 getRotationDegrees(event, pointerIndex)) != MoonBridge.LI_ERR_UNSUPPORTED;
     }
 
@@ -2750,6 +2653,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     // Returns true if the event was consumed
     // NB: View is only present if called from a view callback
     public boolean handleMotionEvent(View view, MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            touchInput.reset();
+        }
         // Pass through mouse/touch/joystick input if we're not grabbing
         if (!grabbedInput) {
             return false;
@@ -3162,9 +3068,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Handle view scaling
         if (isTouchScreen) {
-            float[] normalizedCoords = getNormalizedCoordinates(streamView, eventX, eventY);
-            eventX = (int)normalizedCoords[0];
-            eventY = (int)normalizedCoords[1];
+            eventX = (int) streamX(eventX);
+            eventY = (int) streamY(eventY);
         }
 
         switch (eventAction)
@@ -3213,9 +3118,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     int pointer1X = (int)event.getX(1);
                     int pointer1Y = (int)event.getY(1);
                     if (isTouchScreen) {
-                        float[] normalizedCoords = getNormalizedCoordinates(streamView, pointer1X, pointer1Y);
-                        pointer1X = (int)normalizedCoords[0];
-                        pointer1Y = (int)normalizedCoords[1];
+                        pointer1X = (int) streamX(pointer1X);
+                        pointer1Y = (int) streamY(pointer1Y);
                     }
                     context.touchDownEvent(
                             pointer1X,
@@ -3264,7 +3168,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             case MotionEvent.ACTION_POINTER_DOWN:
                 if (twoFingerMode != TwoFingerMode.NONE) {
                     if (twoFingerMode == TwoFingerMode.PINCH) {
-                        float[] focusAndSpan = getFocusAndSpan(event, -1);
+                        updateFocusAndSpan(event, -1);
                         panZoomHandler.beginPinch(focusAndSpan[0], focusAndSpan[1], focusAndSpan[2]);
                     }
                     return true;
@@ -3292,14 +3196,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     scrollLastY = event.getY(actionIndex);
 
                     // Scroll the window under the held finger
-                    float[] coords = getNormalizedCoordinates(streamView, firstFingerDownX, firstFingerDownY);
-                    float x = Math.min(Math.max(coords[0], 0), streamView.getWidth());
-                    float y = Math.min(Math.max(coords[1], 0), streamView.getHeight());
+                    float x = Math.min(Math.max(streamX(firstFingerDownX), 0), streamView.getWidth());
+                    float y = Math.min(Math.max(streamY(firstFingerDownY), 0), streamView.getHeight());
                     conn.sendMousePosition((short) x, (short) y, (short) streamView.getWidth(), (short) streamView.getHeight());
                 }
                 else {
                     twoFingerMode = TwoFingerMode.PINCH;
-                    float[] focusAndSpan = getFocusAndSpan(event, -1);
+                    updateFocusAndSpan(event, -1);
                     panZoomHandler.beginPinch(focusAndSpan[0], focusAndSpan[1], focusAndSpan[2]);
                 }
                 return true;
@@ -3314,7 +3217,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
                 else if (twoFingerMode == TwoFingerMode.PINCH) {
                     if (event.getPointerCount() >= 2) {
-                        float[] focusAndSpan = getFocusAndSpan(event, -1);
+                        updateFocusAndSpan(event, -1);
                         panZoomHandler.updatePinch(focusAndSpan[0], focusAndSpan[1], focusAndSpan[2]);
                     }
                 }
@@ -3345,7 +3248,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
                 if (twoFingerMode == TwoFingerMode.PINCH && event.getPointerCount() > 2) {
                     // Continue pinching with the remaining fingers
-                    float[] focusAndSpan = getFocusAndSpan(event, event.getActionIndex());
+                    updateFocusAndSpan(event, event.getActionIndex());
                     panZoomHandler.beginPinch(focusAndSpan[0], focusAndSpan[1], focusAndSpan[2]);
                 }
                 // Remaining fingers stay with the gesture until all are lifted
@@ -3365,9 +3268,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    // Returns the focus point and span of the pointers in an event, like ScaleGestureDetector,
+    private final float[] focusAndSpan = new float[3];
+
+    // Computes the focus point and span of the pointers in an event, like ScaleGestureDetector,
     // optionally skipping a pointer that is being lifted
-    private static float[] getFocusAndSpan(MotionEvent event, int skipIndex) {
+    private void updateFocusAndSpan(MotionEvent event, int skipIndex) {
         int count = 0;
         float sumX = 0, sumY = 0;
         for (int i = 0; i < event.getPointerCount(); i++) {
@@ -3384,7 +3289,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             if (i == skipIndex) continue;
             devSum += (float) Math.hypot(event.getX(i) - focusX, event.getY(i) - focusY);
         }
-        return new float[] { focusX, focusY, devSum / count * 2 };
+        focusAndSpan[0] = focusX;
+        focusAndSpan[1] = focusY;
+        focusAndSpan[2] = devSum / count * 2;
     }
 
     private boolean handleMultiTouchGesture(MotionEvent event, int eventAction, int pointerCount, View view) {
@@ -3463,9 +3370,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else {
             // For the containing background view, we must subtract the origin
             // of the StreamView and undo its pan/zoom scaling to get video-relative coordinates.
-            float[] normalized = getNormalizedCoordinates(streamView, event.getX(0), event.getY(0));
-            eventX = normalized[0];
-            eventY = normalized[1];
+            eventX = streamX(event.getX(0));
+            eventY = streamY(event.getY(0));
         }
 
         if (event.getPointerCount() == 1 && event.getActionIndex() == 0 &&

@@ -11,8 +11,8 @@ android {
         minSdk 21
         targetSdk 36
 
-        versionName "12.2.7"
-        versionCode = 321
+        versionName "12.2.8"
+        versionCode = 322
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes

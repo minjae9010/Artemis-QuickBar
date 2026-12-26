@@ -83,24 +83,24 @@
     <string name="addpc_enter_ip">반드시 IP주소를 입력해야 합니다</string>
     <!-- Preferences -->
     <string name="category_basic_settings">기본 설정</string>
-    <string name="title_resolution_list">해상도 설정</string>
-    <string name="summary_resolution_list">해상도가 높을수록 선명하지만 저사양기기를 사용하거나 네트워크 연결이 느리다면 해상도를 낮추십시오.</string>
-    <string name="title_seekbar_bitrate">비트레이트 타겟 지정</string>
+    <string name="title_resolution_list">해상도</string>
+    <string name="summary_resolution_list">높이면 더 선명해집니다. 영상이 끊기면 낮춰 보세요.</string>
+    <string name="title_seekbar_bitrate">영상 화질 (비트레이트)</string>
     <string name="summary_seekbar_bitrate">낮은 비트레이트는 끊김을 줄이고, 높은 비트레이트는 품질을 높입니다.</string>
     <string name="title_checkbox_stretch_video">화면을 늘려 전체화면으로 사용</string>
     <string name="title_checkbox_disable_warnings">경고 메세지 끄기</string>
     <string name="summary_checkbox_disable_warnings">화면 상의 연결 경고 메세지를 스트리밍 중에 비활성화합니다</string>
-    <string name="category_audio_settings">오디오 설정</string>
+    <string name="category_audio_settings">오디오</string>
     <string name="title_checkbox_multi_controller">자동 컨트롤러 유무 감지</string>
     <string name="summary_checkbox_multi_controller">이 옵션을 선택 취소하면 컨트롤러가 항상 표시됩니다</string>
     <string name="title_seekbar_deadzone">아날로그 스틱 데드존 설정</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One 컨트롤러 드라이버</string>
     <string name="summary_checkbox_xb1_driver">네이티브 Xbox 컨트롤러 지원 없이 빌드인 USB드라이버를 활성화합니다</string>
-    <string name="category_on_screen_controls_settings">화면 상의 컨트롤 설정</string>
+    <string name="category_on_screen_controls_settings">화면 게임패드</string>
     <string name="title_checkbox_show_onscreen_controls">화면 위에 컨트롤러 표시</string>
     <string name="summary_checkbox_show_onscreen_controls">터치스크린에 가상 컨트롤러 오버레이를 표시합니다</string>
-    <string name="category_ui_settings">UI 설정</string>
+    <string name="category_ui_settings">앱 동작 및 클립보드</string>
     <string name="title_language_list">언어</string>
     <string name="summary_language_list">Moonlight에서 사용할 언어를 선택합니다</string>
     <string name="title_checkbox_small_icon_mode">작은 아이콘 사용</string>
@@ -114,17 +114,17 @@
     <string name="title_video_format">코덱 설정 변경</string>
     <string name="summary_video_format">최신 코덱은 장치에서 지원하는 경우 비디오 대역폭 요구 사항을 낮출 수 있습니다. 호스트 소프트웨어 또는 GPU에서 지원하지 않는 경우 코덱 선택을 무시할 수 있습니다.</string>
     <string name="suffix_osc_opacity">%</string>
-    <string name="title_checkbox_enable_pip">PIP모드 활성화</string>
+    <string name="title_checkbox_enable_pip">작은 화면 모드 (PiP)</string>
     <string name="summary_checkbox_vibrate_fallback">컨트롤러가 진동을 지원하지 않는 경우 장치를 진동 시켜 진동을 활성화합니다</string>
     <string name="title_checkbox_vibrate_fallback">게임패드 진동을 장치에서 사용하기</string>
     <string name="summary_checkbox_touchscreen_trackpad">활성화시 터치 스크린이 트랙 패드처럼 작동합니다. 비활성화 된 경우 터치 스크린처럼 작동합니다.</string>
     <string name="title_checkbox_touchscreen_trackpad">터치 스크린을 트랙 패드로 사용하기</string>
-    <string name="category_input_settings">입력 설정</string>
+    <string name="category_input_settings">터치, 마우스 및 키보드</string>
     <string name="summary_audio_config_list">홈 시어터 시스템을 위한 5.1 또는 7.1 서라운드 사운드 활성화</string>
     <string name="title_audio_config_list">서라운드 사운드 설정</string>
     <string name="resolution_prefix_native">네이티브</string>
-    <string name="summary_fps_list">높을수록 화면이 더 부드러워집니다. 저사양 기기에서는 낮추는것이 좋습니다.</string>
-    <string name="title_fps_list">FPS 설정</string>
+    <string name="summary_fps_list">높이면 움직임이 더 부드러워집니다.</string>
+    <string name="title_fps_list">초당 프레임 수 (FPS)</string>
     <string name="text_native_res_dialog">네이티브 해상도 및 FPS는 스트리밍 서버에서 지원하지 않을 수 있습니다. 호스트 PC에 대해 일치하는 사용자 지정 디스플레이 모드를 수동으로 구성해야 할 수 있습니다.
 \n
 \n화면 설정과 일치하도록 NVIDIA 제어판에서 사용자 정의 해상도를 생성 할 경우 모니터 손상, PC 불안정 및 기타 잠재적인 문제에 대한 NVIDIA의 경고를 읽고 이해했는지 확인하십시오.
@@ -190,12 +190,12 @@
     <string name="title_enable_perf_overlay">스트리밍 중 성능 정보 표시</string>
     <string name="summary_enable_perf_overlay">스트리밍하는 동안 실시간 스트림 성능 정보 표시</string>
     <string name="summary_enable_hdr">게임 및 PC의 GPU가 HDR을 지원하는 경우 HDR을 활성화합니다. HDR에는 HEVC Main 10 인코딩을 지원하는 GPU가 필요합니다.</string>
-    <string name="title_enable_hdr">HDR활성화 (실험용)</string>
+    <string name="title_enable_hdr">HDR 사용 (실험적)</string>
     <string name="summary_disable_frame_drop">일부 장치에서 미세한 끊김 현상을 줄일 수 있지만 지연 시간이 늘어날 수 있습니다</string>
     <string name="title_disable_frame_drop">프레임드랍 최적화</string>
     <string name="summary_unlock_fps">90 또는 120FPS로 스트리밍하면 지연 시간이 줄어들 수 있지만 이를 지원할 수 없는 장치에서는 지연 또는 불안정 할 수 있습니다</string>
     <string name="title_unlock_fps">모든 프레임 속도 잠금 해제</string>
-    <string name="summary_checkbox_enable_pip">PIP모드를 사용하는 중에 화면은 볼 수 있지만 제어는 할 수 없습니다</string>
+    <string name="summary_checkbox_enable_pip">다른 앱을 쓸 때 작은 창으로 영상을 봅니다. 작은 창에서는 조작할 수 없습니다.</string>
     <string name="dialog_title_osc_opacity">투명도 조절</string>
     <string name="summary_osc_opacity">가상컨트롤러의 투명도를 조절할 수 있습니다</string>
     <string name="title_osc_opacity">가상컨트롤러의 투명도 설정</string>
@@ -250,7 +250,7 @@
     <string name="fps_60">60 FPS</string>
     <string name="audioconf_51surround">5.1 서라운드 사운드</string>
     <string name="audioconf_71surround">7.1 서라운드 사운드</string>
-    <string name="title_frame_pacing">비디오 프레임 처리방식</string>
+    <string name="title_frame_pacing">프레임 처리 방식</string>
     <string name="pacing_smoothness">가장 부드러운 비디오 선호(대기 시간이 크게 증가할 수 있음)</string>
     <string name="category_help">도움말</string>
     <string name="resolution_prefix_native_landscape">(가로)</string>
@@ -270,7 +270,7 @@
     <string name="perf_overlay_hostprocessinglatency">호스트 처리 대기 시간 최소/최대/평균: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="title_native_fps_dialog">네이티브 FPS 주의사항</string>
-    <string name="category_gamepad_settings">컨트롤러 설정</string>
+    <string name="category_gamepad_settings">게임패드</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">항상 터치패드로 마우스 제어</string>
     <string name="videoformat_av1always">AV1 선호 (실험용)</string>
     <string name="videoformat_h264always">H.264 선호</string>

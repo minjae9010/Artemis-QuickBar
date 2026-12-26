@@ -8,4 +8,11 @@
     <string name="settings_language_system_default">System default</string>
     <string name="category_quickbar_settings">QuickBar and zoom</string>
     <string name="settings_shield_hdr_firmware">Update the firmware on your NVIDIA SHIELD Android TV to enable HDR</string>
+    <string name="settings_more">Show more</string>
+    <string name="settings_less">Show less</string>
+    <string name="settings_more_video">Custom resolution, bitrate on mobile data, frame pacing and experimental features</string>
+    <string name="settings_more_input">Sensitivity, trackpad gestures and keyboard shortcuts</string>
+    <string name="settings_more_gamepad">USB, vibration, motion sensors and Joy-Con</string>
+    <string name="settings_more_ui">On-screen keyboard, warnings and stream statistics</string>
+    <string name="settings_use_recommended">Use recommended</string>
 </resources>

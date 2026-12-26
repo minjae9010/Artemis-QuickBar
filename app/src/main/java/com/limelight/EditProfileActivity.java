@@ -137,9 +137,9 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     void reloadSettings() {
-        String currentCategory = prefsFragment == null ? null : prefsFragment.getCurrentCategory();
+        ProfilePreferenceFragment previous = prefsFragment;
         prefsFragment = new ProfilePreferenceFragment();
-        prefsFragment.setInitialCategory(currentCategory);
+        prefsFragment.restoreNavigation(previous);
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.preferences_container, prefsFragment
         ).commitAllowingStateLoss();

@@ -1,18 +1,25 @@
 package com.limelight.preferences;
 
 import android.content.Context;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.view.Gravity;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 
 import com.limelight.R;
 
-import java.util.Locale;
+import java.math.BigDecimal;
 
 // Based on a Stack Overflow example: http://stackoverflow.com/questions/1974193/slider-on-my-preferencescreen
 public class SeekBarPreference extends Preference
@@ -21,21 +28,16 @@ public class SeekBarPreference extends Preference
     private static final String SEEKBAR_SCHEMA_URL = "http://schemas.moonlight-stream.com/apk/res/seekbar";
 
     private AlertDialog dialog;
-    private SeekBar seekBar;
-    private TextView valueText;
     private final Context context;
 
     private final String dialogMessage;
     private final String suffix;
-    private final int defaultValue;
     private final int maxValue;
     private final int minValue;
     private final int stepSize;
     private final int keyStepSize;
     private final int divisor;
     private int currentValue;
-
-    private final int seekbarMax;
 
     public SeekBarPreference(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -60,146 +62,137 @@ public class SeekBarPreference extends Preference
         }
 
         // Get default, min, and max seekbar values
-        defaultValue = attrs.getAttributeIntValue(ANDROID_SCHEMA_URL, "defaultValue", PreferenceConfiguration.getDefaultBitrate(context));
+        currentValue = attrs.getAttributeIntValue(ANDROID_SCHEMA_URL, "defaultValue", 0);
         maxValue = attrs.getAttributeIntValue(ANDROID_SCHEMA_URL, "max", 100);
         minValue = attrs.getAttributeIntValue(SEEKBAR_SCHEMA_URL, "min", 1);
         stepSize = attrs.getAttributeIntValue(SEEKBAR_SCHEMA_URL, "step", 1);
         divisor = attrs.getAttributeIntValue(SEEKBAR_SCHEMA_URL, "divisor", 1);
         keyStepSize = attrs.getAttributeIntValue(SEEKBAR_SCHEMA_URL, "keyStep", 0);
-        seekbarMax = maxValue - minValue;
     }
 
-    protected AlertDialog getDialog() {
-        if (dialog != null) {
-            return dialog;
-        }
-
-        LinearLayout.LayoutParams params;
-        LinearLayout layout = new LinearLayout(context);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(6, 6, 6, 6);
-
-        TextView splashText = new TextView(context);
-        splashText.setPadding(30, 10, 30, 10);
-        if (dialogMessage != null) {
-            splashText.setText(dialogMessage);
-        }
-        layout.addView(splashText);
-
-        valueText = new TextView(context);
-        valueText.setGravity(Gravity.CENTER_HORIZONTAL);
-        valueText.setTextSize(32);
-        // Default text for value; hides bug where OnSeekBarChangeListener isn't called when opacity is 0%
-        valueText.setText("0%");
-        params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        layout.addView(valueText, params);
-
-        seekBar = new SeekBar(context);
-        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int value, boolean b) {
-                value += minValue;
-                if (value < minValue) {
-                    seekBar.setProgress(0);
-                    return;
-                }
-
-                int roundedValue = Math.round((float)value / stepSize) * stepSize;
-                if (roundedValue != value) {
-                    seekBar.setProgress(roundedValue - minValue);
-                    return;
-                }
-
-                String t;
-                if (divisor != 1) {
-                    float floatValue = roundedValue / (float)divisor;
-                    t = String.format((Locale)null, "%.1f", floatValue);
-                }
-                else {
-                    t = String.valueOf(value);
-                }
-                valueText.setText(suffix == null ? t : t.concat(suffix.length() > 1 ? " "+suffix : suffix));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        layout.addView(seekBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        if (shouldPersist()) {
-            currentValue = getPersistedInt(defaultValue);
-        }
-
-        seekBar.setMax(seekbarMax);
-        if (keyStepSize != 0) {
-            seekBar.setKeyProgressIncrement(keyStepSize);
-        }
-        seekBar.setProgress(currentValue - minValue);
-
-        AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(context);
-        dialogBuilder.setTitle(getTitle());
-        dialogBuilder.setView(layout);
-
-        dialogBuilder.setPositiveButton("OK", (dialog, which) -> {
-            if (shouldPersist()) {
-                currentValue = seekBar.getProgress() + minValue;
-                persistInt(currentValue);
-                callChangeListener(currentValue);
-            }
-
-            dialog.dismiss();
-        });
-        dialogBuilder.setNegativeButton(context.getString(R.string.cancel), (dialog, which) -> dialog.dismiss());
-
-        dialog = dialogBuilder.create();
-        return dialog;
+    private String displayNumber(int value) {
+        if (divisor == 1) return Integer.toString(value);
+        return BigDecimal.valueOf(value).divide(BigDecimal.valueOf(divisor)).stripTrailingZeros().toPlainString();
     }
 
-    protected void updateSeekbar() {
-        seekBar.setMax(seekbarMax);
-        if (keyStepSize != 0) {
-            seekBar.setKeyProgressIncrement(keyStepSize);
-        }
-        seekBar.setProgress(currentValue - minValue);
+    private String displayValue(int value) {
+        String number = displayNumber(value);
+        return TextUtils.isEmpty(suffix) ? number : number + (suffix.length() > 1 ? " " : "") + suffix;
     }
 
     @Override
-    protected void onSetInitialValue(boolean restore, Object defaultValue)
-    {
-        super.onSetInitialValue(restore, defaultValue);
-        if (restore) {
-            currentValue = shouldPersist() ? getPersistedInt(this.defaultValue) : 0;
-        }
-        else {
-            currentValue = (Integer) defaultValue;
-        }
+    public CharSequence getSummary() {
+        CharSequence help = super.getSummary();
+        String value = displayValue(currentValue);
+        if (PreferenceConfiguration.BITRATE_PREF_STRING.equals(getKey())) return value;
+        return TextUtils.isEmpty(help) ? value : value + "\n" + help;
     }
 
-    public void setProgress(int progress) {
-        this.currentValue = progress;
-        if (seekBar != null) {
-            seekBar.setProgress(progress - minValue);
-        }
-    }
-    public int getProgress() {
-        return currentValue + minValue;
+    // Manual input can exceed the slider range. Keep precision down to a single kbps.
+    static int parseBitrate(String input) {
+        String text = input.trim().replace(',', '.');
+        if (!text.matches("(?:[0-9]{1,4}(?:[.][0-9]{0,3})?|[.][0-9]{1,3})")) return -1;
+        return new BigDecimal(text).movePointRight(3).intValueExact();
     }
 
-    public void showDialog() {
-        AlertDialog dialog = getDialog();
-        updateSeekbar();
-        dialog.show();
+    protected AlertDialog getDialog() {
+        if (dialog != null) return dialog;
+
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int padding = Math.round(20 * context.getResources().getDisplayMetrics().density);
+        layout.setPadding(padding, padding / 2, padding, 0);
+        if (!TextUtils.isEmpty(dialogMessage)) {
+            TextView info = new TextView(context);
+            info.setText(dialogMessage);
+            layout.addView(info);
+        }
+
+        boolean manual = PreferenceConfiguration.BITRATE_PREF_STRING.equals(getKey());
+        EditText input = manual ? new EditText(context) : null;
+        TextView valueText = manual ? input : new TextView(context);
+        valueText.setGravity(Gravity.CENTER_HORIZONTAL);
+        valueText.setTextSize(26);
+        layout.addView(valueText);
+
+        SeekBar slider = new SeekBar(context);
+        layout.addView(slider);
+        slider.setMax((maxValue - minValue) / stepSize);
+        if (keyStepSize != 0) slider.setKeyProgressIncrement(Math.max(1, keyStepSize / stepSize));
+        slider.setProgress((currentValue - minValue) / stepSize);
+        if (manual) {
+            input.setId(android.R.id.edit);
+            input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
+            input.setSelectAllOnFocus(true);
+            input.setContentDescription(context.getString(R.string.title_manual_enter_bitrate));
+            input.setText(displayNumber(currentValue));
+            input.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void afterTextChanged(Editable s) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    int value = parseBitrate(s.toString());
+                    if (value >= minValue) slider.setProgress((value - minValue) / stepSize);
+                }
+            });
+        } else {
+            valueText.setText(displayValue(currentValue));
+        }
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int value = minValue + progress * stepSize;
+                valueText.setText(manual ? displayNumber(value) : displayValue(value));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(context)
+                .setTitle(manual ? getTitle() + " (" + suffix + ")" : getTitle())
+                .setView(layout)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(R.string.cancel, null);
+        if (manual) builder.setNeutralButton(R.string.settings_use_recommended, null);
+        dialog = builder.create();
+        dialog.setOnShowListener(d -> {
+            if (manual) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                    ListPreference resolution = getPreferenceManager().findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING);
+                    ListPreference fps = getPreferenceManager().findPreference(PreferenceConfiguration.FPS_PREF_STRING);
+                    int recommended = PreferenceConfiguration.getDefaultBitrate(resolution.getValue(), fps.getValue());
+                    input.setText(displayNumber(recommended));
+                });
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                int value = manual ? parseBitrate(input.getText().toString()) : minValue + slider.getProgress() * stepSize;
+                if (manual && value < minValue) {
+                    input.setError(context.getString(R.string.invalid_manual_bitrate));
+                    return;
+                }
+                if (callChangeListener(value)) {
+                    persistInt(value);
+                    setProgress(value);
+                    d.dismiss();
+                }
+            });
+        });
+        dialog.setOnDismissListener(d -> dialog = null);
+        return dialog;
+    }
+
+    @Override
+    protected void onSetInitialValue(Object defaultValue) {
+        currentValue = getPersistedInt(currentValue);
+    }
+
+    void setProgress(int value) {
+        currentValue = value;
+        notifyChanged();
     }
 
     @Override
     protected void onClick() {
-        super.onClick();
-        showDialog();
+        getDialog().show();
     }
 }

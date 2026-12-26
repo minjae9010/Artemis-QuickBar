@@ -31,7 +31,6 @@ public class PreferenceConfiguration {
         LEFT
     }
 
-    public static final String CUSTOM_BITRATE_PREF_STRING = "edit_diy_bitrate";
     public static final String CUSTOM_REFRESH_RATE_PREF_STRING = "custom_refresh_rate";
     public static final String CUSTOM_RESOLUTION_PREF_STRING = "edit_diy_w_h";
 
@@ -238,7 +237,6 @@ public class PreferenceConfiguration {
 
     public int width, height, bitrate;
     public float fps;
-//    public String customBitrate;
     public boolean forceTightThresholds;
     public boolean enableUltraLowLatency;
     public String customResolution;
@@ -587,16 +585,13 @@ public class PreferenceConfiguration {
         return context.getResources().getConfiguration().smallestScreenWidthDp < 500;
     }
 
-    public static int getDefaultBitrate(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
+    private static int getDefaultBitrate(SharedPreferences prefs) {
         return getDefaultBitrate(
                 prefs.getString(RESOLUTION_PREF_STRING, DEFAULT_RESOLUTION),
                 prefs.getString(FPS_PREF_STRING, DEFAULT_FPS));
     }
 
-    private static FormatOption getVideoFormatValue(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static FormatOption getVideoFormatValue(SharedPreferences prefs) {
         String str = prefs.getString(VIDEO_FORMAT_PREF_STRING, DEFAULT_VIDEO_FORMAT);
         if (str.equals("auto")) {
             return FormatOption.AUTO;
@@ -616,9 +611,7 @@ public class PreferenceConfiguration {
         }
     }
 
-    private static ScaleMode getVideoScaleMode(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static ScaleMode getVideoScaleMode(SharedPreferences prefs) {
         String str = prefs.getString(VIDEO_SCALE_MODE_PREF_STRING, DEFAULT_VIDEO_SCALE_MODE);
         if (str.equals("fit")) {
             return ScaleMode.FIT;
@@ -640,9 +633,7 @@ public class PreferenceConfiguration {
         return prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING);
     }
 
-    private static int getFramePacingValue(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static int getFramePacingValue(SharedPreferences prefs) {
         // Migrate legacy never drop frames option to the new location
         if (prefs.contains(LEGACY_DISABLE_FRAME_DROP_PREF_STRING)) {
             boolean legacyNeverDropFrames = prefs.getBoolean(LEGACY_DISABLE_FRAME_DROP_PREF_STRING, false);
@@ -671,9 +662,7 @@ public class PreferenceConfiguration {
         }
     }
 
-    private static AnalogStickForScrolling getAnalogStickForScrollingValue(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static AnalogStickForScrolling getAnalogStickForScrollingValue(SharedPreferences prefs) {
         String str = prefs.getString(ANALOG_SCROLLING_PREF_STRING, DEFAULT_ANALOG_STICK_FOR_SCROLLING);
         if (str.equals("right")) {
             return AnalogStickForScrolling.RIGHT;
@@ -836,16 +825,19 @@ public class PreferenceConfiguration {
             prefs.edit().putBoolean(GAMEPAD_MOTION_SENSORS_PREF_STRING, false).apply();
         }
 
+        if (!prefs.contains("checkbox_enable_joyconfix") && prefs.contains("checkbox_joycon_fix")) {
+            prefs.edit().putBoolean("checkbox_enable_joyconfix", prefs.getBoolean("checkbox_joycon_fix", false)).apply();
+        }
+
         // This must happen after the preferences migration to ensure the preferences are populated
         config.bitrate = prefs.getInt(BITRATE_PREF_STRING, prefs.getInt(BITRATE_PREF_OLD_STRING, 0) * 1000);
         if (config.bitrate == 0) {
-            config.bitrate = getDefaultBitrate(context);
+            config.bitrate = getDefaultBitrate(prefs);
         }
 
-        config.meteredBitrate = prefs.getInt((METERED_BITRATE_PREF_STRING), 0);
+        config.meteredBitrate = prefs.getInt(METERED_BITRATE_PREF_STRING, 0);
         if (config.meteredBitrate == 0) {
             config.meteredBitrate = config.bitrate / 4;
-            prefs.edit().putInt(METERED_BITRATE_PREF_STRING, 0).apply();
         }
 
         String audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG);
@@ -859,10 +851,10 @@ public class PreferenceConfiguration {
             config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_STEREO;
         }
 
-        config.videoScaleMode = getVideoScaleMode(context);
+        config.videoScaleMode = getVideoScaleMode(prefs);
 
-        config.videoFormat = getVideoFormatValue(context);
-        config.framePacing = getFramePacingValue(context);
+        config.videoFormat = getVideoFormatValue(prefs);
+        config.framePacing = getFramePacingValue(prefs);
         config.preferLowerDelays = prefs.getBoolean(LOW_LATENCY_FRAME_BALANCE_PREF_STRING, false);
         config.forceTightThresholds = prefs.getBoolean("checkbox_forceTightThresholds", false);
         String warpFactorStr = prefs.getString(FRAME_PACING_PREF_STRING, "");
@@ -874,7 +866,7 @@ public class PreferenceConfiguration {
             config.framePacingWarpFactor = 4;
         }
 
-        config.analogStickForScrolling = getAnalogStickForScrollingValue(context);
+        config.analogStickForScrolling = getAnalogStickForScrollingValue(prefs);
 
         config.deadzonePercentage = prefs.getInt(DEADZONE_PREF_STRING, DEFAULT_DEADZONE);
 
@@ -956,7 +948,7 @@ public class PreferenceConfiguration {
 
         config.enableKeyboardVibrate = prefs.getBoolean(CHECKBOX_ENABLE_KEYBOARD_VIBRATE,false);
         //兼容joycon手柄
-        config.enableJoyConFix = prefs.getBoolean("checkbox_joycon_fix",false);
+        config.enableJoyConFix = prefs.getBoolean("checkbox_enable_joyconfix", false);
         //全键盘透明度
         config.oscKeyboardOpacity = prefs.getInt("seekbar_keyboard_axi_opacity",DEFAULT_OPACITY);
 
@@ -1034,7 +1026,6 @@ public class PreferenceConfiguration {
         // Read custom values
         config.customResolution = prefs.getString(CUSTOM_RESOLUTION_PREF_STRING, null);
         config.customRefreshRate = prefs.getString(CUSTOM_REFRESH_RATE_PREF_STRING, null);
-//        config.customBitrate = prefs.getString(CUSTOM_BITRATE_PREF_STRING, null);
 
         config.rememberZoomPan = prefs.getBoolean(CHECKBOX_REMEMBER_ZOOM_PAN, DEFAULT_REMEMBER_ZOOM_PAN);
         config.hostMonitorCount = QuickBarMath.clampMonitorCount(

@@ -14,7 +14,9 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.ListView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.preference.CheckBoxPreference;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceManager;
 import androidx.test.core.app.ApplicationProvider;
@@ -155,6 +157,141 @@ public class SettingsNavigationTest {
             assertEquals(QUICKBAR_CATEGORY, fragment.getCurrentCategory());
             assertFalse(activity.getInMemoryPrefs().getBoolean(QUICKBAR_KEY, true));
             assertTrue(prefs.getBoolean(QUICKBAR_KEY, false));
+        }
+    }
+
+    @Test
+    public void hiddenControlsAreSearchableAndKeepTheirValues() {
+        prefs.edit().putInt("parallax_depth", 76).putString("list_languages", "ko").apply();
+        try (ActivityController<StreamSettings> controller = Robolectric.buildActivity(StreamSettings.class).setup()) {
+            StreamSettings.SettingsFragment fragment = fragment(controller.get());
+            ListPreference mode = fragment.findPreference("render_mode_list");
+            Preference depth = fragment.findPreference("parallax_depth");
+            assertFalse(depth.isVisible());
+            fragment.findPreference("settings_nav_search").performClick();
+            Dialog dialog = ShadowDialog.getLatestDialog();
+            EditText query = dialog.findViewById(R.id.settings_search_input);
+            ListView results = dialog.findViewById(R.id.settings_search_results);
+            query.setText(depth.getTitle());
+            assertEquals(mode, results.getItemAtPosition(0));
+            dialog.dismiss();
+
+            for (String value : new String[]{"1", "2", "0"}) {
+                assertTrue(mode.callChangeListener(value));
+                mode.setValue(value);
+                assertEquals(!value.equals("0"), depth.isVisible());
+                assertEquals(!value.equals("0"), fragment.findPreference("balance_shift").isVisible());
+                assertEquals(!value.equals("0"), fragment.findPreference("convergence_ratio").isVisible());
+                assertTrue(mode.getSummary().toString().contains(mode.getEntry()));
+                assertTrue(depth.getSummary().toString().contains("76%"));
+            }
+            assertEquals(76, prefs.getInt("parallax_depth", -1));
+            Preference zoom = fragment.findPreference("checkbox_show_overlay_zoom_toggle_button");
+            fragment.findPreference(QUICKBAR_KEY).performClick();
+            assertFalse(zoom.isVisible());
+            fragment.findPreference(QUICKBAR_KEY).performClick();
+            assertTrue(zoom.isVisible());
+        }
+    }
+
+    @Test
+    public void pacingIsRestoredOnlyWhenBothOverridesAreOff() {
+        prefs.edit().putString("frame_pacing", "smoothness").apply();
+        try (ActivityController<StreamSettings> controller = Robolectric.buildActivity(StreamSettings.class).setup()) {
+            StreamSettings.SettingsFragment fragment = fragment(controller.get());
+            Preference pacing = fragment.findPreference("frame_pacing");
+            Preference low = fragment.findPreference("pref_low_latency_frame_balance");
+            Preference tight = fragment.findPreference("checkbox_forceTightThresholds");
+            low.performClick();
+            assertFalse(pacing.isEnabled());
+            assertTrue(pacing.getSummary().toString().contains(low.getTitle()));
+            tight.performClick();
+            low.performClick();
+            assertFalse(pacing.isEnabled());
+            assertTrue(pacing.getSummary().toString().contains(tight.getTitle()));
+            tight.performClick();
+            assertTrue(pacing.isEnabled());
+            assertEquals("smoothness", prefs.getString("frame_pacing", ""));
+        }
+    }
+
+    @Test
+    public void bitrateEditorRejectsBadInputAndKeepsPrecisionAboveSliderMaximum() {
+        prefs.edit().putInt("seekbar_bitrate_kbps", 12500).apply();
+        try (ActivityController<StreamSettings> controller = Robolectric.buildActivity(StreamSettings.class).setup()) {
+            StreamSettings.SettingsFragment fragment = fragment(controller.get());
+            assertNull(fragment.findPreference("edit_diy_bitrate"));
+            assertTrue(fragment.findPreference("seekbar_metered_bitrate_kbps").getSummary().toString().startsWith("0 "));
+            SeekBarPreference bitrate = fragment.findPreference("seekbar_bitrate_kbps");
+            bitrate.performClick();
+            ShadowLooper.idleMainLooper();
+            AlertDialog dialog = bitrate.getDialog();
+            EditText input = dialog.findViewById(android.R.id.edit);
+            assertEquals("12.5", input.getText().toString());
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+            ListPreference resolution = fragment.findPreference("list_resolution");
+            ListPreference fps = fragment.findPreference("list_fps");
+            assertEquals(PreferenceConfiguration.getDefaultBitrate(resolution.getValue(), fps.getValue()),
+                    SeekBarPreference.parseBitrate(input.getText().toString()));
+            assertEquals(12500, prefs.getInt("seekbar_bitrate_kbps", 0));
+            input.setText(".");
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            assertTrue(dialog.isShowing());
+            assertEquals(12500, prefs.getInt("seekbar_bitrate_kbps", 0));
+            input.setText("325.125");
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            assertEquals(325125, prefs.getInt("seekbar_bitrate_kbps", 0));
+            assertTrue(bitrate.getSummary().toString().contains("325.125"));
+        }
+    }
+
+    @Test
+    public void basicVideoShowsFullscreenAndSearchExpandsDetailsAcrossReload() {
+        try (ActivityController<StreamSettings> controller = Robolectric.buildActivity(StreamSettings.class).setup()) {
+            StreamSettings activity = controller.get();
+            StreamSettings.SettingsFragment fragment = fragment(activity);
+            Preference video = fragment.findPreference("category_video_settings");
+            Preference custom = fragment.findPreference("edit_diy_w_h");
+            assertEquals(video, fragment.findPreference("checkbox_full_screen").getParent());
+            assertFalse(custom.isVisible());
+            assertTrue(fragment.findPreference("list_video_scale_mode").isVisible());
+            assertNull(fragment.findPreference("option_software_release"));
+            fragment.findPreference("settings_nav_search").performClick();
+            Dialog dialog = ShadowDialog.getLatestDialog();
+            EditText query = dialog.findViewById(R.id.settings_search_input);
+            ListView results = dialog.findViewById(R.id.settings_search_results);
+            query.setText(custom.getTitle());
+            assertEquals(custom, results.getItemAtPosition(0));
+            results.performItemClick(null, 0, results.getItemIdAtPosition(0));
+            assertTrue(custom.isVisible());
+            assertTrue(video.isVisible());
+            activity.reloadSettings();
+            fragment = fragment(activity);
+            assertTrue(fragment.findPreference("edit_diy_w_h").isVisible());
+            fragment.findPreference("settings_more_video_settings").performClick();
+            assertFalse(fragment.findPreference("edit_diy_w_h").isVisible());
+        }
+    }
+
+    @Test
+    public void nestedControlsOnlyAppearWhenAllParentSwitchesAreEnabled() {
+        prefs.edit().putBoolean("checkbox_enable_perf_overlay", false)
+                .putBoolean("checkbox_enable_perf_overlay_lite", true).apply();
+        try (ActivityController<StreamSettings> controller = Robolectric.buildActivity(StreamSettings.class).setup()) {
+            StreamSettings.SettingsFragment fragment = fragment(controller.get());
+            Preference enabled = fragment.findPreference("checkbox_enable_perf_overlay");
+            Preference lite = fragment.findPreference("checkbox_enable_perf_overlay_lite");
+            Preference dialog = fragment.findPreference("checkbox_enable_perf_overlay_lite_dialog");
+            assertFalse(lite.isVisible());
+            assertFalse(dialog.isVisible());
+            enabled.performClick();
+            assertTrue(lite.isVisible());
+            assertTrue(dialog.isVisible());
+            lite.performClick();
+            assertFalse(dialog.isVisible());
+            enabled.performClick();
+            enabled.performClick();
+            assertFalse(dialog.isVisible());
         }
     }
 }
